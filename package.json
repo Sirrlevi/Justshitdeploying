@@ -10,5 +10,9 @@
   },
   "devDependencies": {
     "vite": "^7.1.3"
+  },
+  "dependencies": {
+    "open-bot-avatar": "^0.5.2",
+    "three": "^0.187.0"
   }
 }

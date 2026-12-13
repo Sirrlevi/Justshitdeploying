@@ -376,6 +376,13 @@ a{color:inherit}
 /* Static v2: carry-able, 3D-ish, with a clearer bubble and the tour offer */
 .stm{touch-action:none;cursor:grab;transform-origin:50% 94%}
 .stm.held{cursor:grabbing}.stm.mad{filter:hue-rotate(-22deg) saturate(2) brightness(1.08)}
+.stm>svg[aria-hidden="true"]{position:absolute;inset:0;z-index:2;transition:opacity .3s ease}
+.stm.has-3d>svg[aria-hidden="true"]{opacity:1}
+.stm.has-3d .bd>path:not(.an){display:none}
+.stm.has-3d .fl,.stm.has-3d .fr{display:none}
+.stm__3d{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.stm.has-3d .stm__3d{opacity:1}
+@media (prefers-reduced-motion:reduce){.stm>svg[aria-hidden="true"],.stm__3d{transition:none}}
 .mtx{font:italic 600 13.5px/1.32 Lora,Georgia,serif;letter-spacing:.01em;padding:8px 13px;color:#2a1b12}
 .mbub.shout .mtx{font:800 13px/1.2 ui-rounded,"Trebuchet MS",system-ui,sans-serif;font-style:normal;color:#7a1810;animation:mshake .13s infinite}
 .mchip{position:fixed;left:0;top:0;z-index:42;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 12px;border-radius:999px;background:#f4ecd9;border:2px solid #1d140e;box-shadow:0 3px 0 rgba(0,0,0,.35);font:italic 600 12.5px Lora,Georgia,serif;color:#2a1b12;animation:mpop .22s cubic-bezier(.3,1.6,.5,1)}
