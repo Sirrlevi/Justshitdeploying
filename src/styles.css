@@ -376,11 +376,9 @@ a{color:inherit}
 /* Static v2: carry-able, 3D-ish, with a clearer bubble and the tour offer */
 .stm{touch-action:none;cursor:grab;transform-origin:50% 94%}
 .stm.held{cursor:grabbing}.stm.mad{filter:hue-rotate(-22deg) saturate(2) brightness(1.08)}
-.stm>svg[aria-hidden="true"]{position:absolute;inset:0;z-index:2;transition:opacity .3s ease}
-.stm.has-3d>svg[aria-hidden="true"]{opacity:0;visibility:hidden;pointer-events:none}
-.stm.has-3d .bd>path:not(.an){display:none}
-.stm.has-3d .fl,.stm.has-3d .fr{display:none}
-.stm__3d{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.stm>svg[aria-hidden="true"]{position:absolute;inset:0;z-index:2;transition:opacity .2s ease}
+.stm.has-3d>svg[aria-hidden="true"]{display:none!important}
+.stm__3d{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;padding:0;margin:0;border:0;background:transparent;pointer-events:none;opacity:0;transform:translateZ(0);backface-visibility:hidden;contain:strict;transition:opacity .18s ease}
 .stm.has-3d .stm__3d{opacity:1}
 @media (prefers-reduced-motion:reduce){.stm>svg[aria-hidden="true"],.stm__3d{transition:none}}
 .mtx{font:italic 600 13.5px/1.32 Lora,Georgia,serif;letter-spacing:.01em;padding:8px 13px;color:#2a1b12}

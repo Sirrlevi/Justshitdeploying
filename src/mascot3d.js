@@ -1,278 +1,333 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { avatarFrame, computePose, validateAvatar } from 'open-bot-avatar';
+import { computePose, validateAvatar } from 'open-bot-avatar';
 
-// A hand-authored silhouette for OpenBotAvatar's state/mood/gaze engine; deliberately not a gallery preset.
+// A completely custom OpenBotAvatar definition. The visible character is our own GLB,
+// not an OpenBotAvatar gallery preset.
 const definitionResult = validateAvatar({
   version: 1,
-  id: 'static-plush-original',
-  name: 'Static, the plush after-hours mascot',
+  id: 'static-oat-plush',
+  name: 'Static — the little after-hours plush',
   body: {
-    path: 'M47.5 14.7 C45.1 10.6 45.9 9.8 48.4 12.3 L50 15.6 C52.5 10.6 54.9 10.6 54.1 14.7 C71.3 14.7 82 27.9 83.6 44.3 C86.1 62.3 77.9 77.1 64.8 83.6 C60.7 86.1 55.7 87.7 50 87.7 C44.3 87.7 39.3 86.1 35.2 83.6 C22.1 77.1 13.9 62.3 16.4 44.3 C18 27.9 28.7 15.6 47.5 14.7 Z M25.4 52.5 C20.5 54.1 18 59 19.7 63.1 C21.3 66.4 25.4 67.2 29.5 64.8 Z M74.6 52.5 C79.5 54.1 82 59 80.3 63.1 C78.7 66.4 74.6 67.2 70.5 64.8 Z M36.9 81.2 C34.4 86.1 35.2 89.4 40.2 89.4 C43.4 89.4 45.9 87.7 46.7 84.4 Z M63.1 81.2 C65.6 86.1 64.8 89.4 59.8 89.4 C56.6 89.4 54.1 87.7 53.3 84.4 Z'
+    path: 'M50 13 C39 9 27 16 20 27 C10 43 14 65 25 78 C31 87 41 91 50 91 C59 91 69 87 75 78 C86 65 90 43 80 27 C73 16 61 9 50 13 Z',
   },
-  eyes: { x: 50, y: 42, spacing: 19, scale: 1.05 }
+  eyes: { x: 50, y: 43, spacing: 18, scale: 0.9 }
 });
 if (!definitionResult.ok) throw new Error(`Invalid custom Static avatar definition: ${definitionResult.errors.join('; ')}`);
-const definition = definitionResult.value;
 
-const TAU = Math.PI * 2;
-// This GLB is authored facing +X; the scene camera is on +Z, so rotate it toward the viewer.
-const MODEL_FORWARD_YAW = -Math.PI / 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const wave = (time, period, phase = 0) => Math.sin((TAU * time) / period + phase);
+const wave = (t, period, phase = 0) => Math.sin((Math.PI * 2 * t) / period + phase);
+const smoothTo = (current, target, dt, speed = 8) =>
+  current + (target - current) * (1 - Math.exp(-speed * dt));
 
-// These custom states reuse the OpenBotAvatar pose contract but drive the generated 3D mesh,
-// rather than displaying any of the library's stock silhouettes or example avatars.
 const states = {
-  idle: { id: 'static-idle', pose: (ctx) => ctx.rest(1.06) },
+  idle: { id: 'oat-idle', pose: (ctx) => ctx.rest(1.12) },
   groove: {
-    id: 'static-groove',
+    id: 'oat-groove',
     pose: (ctx) => {
-      const p = ctx.rest(0.82);
-      p.yaw += 0.1 * ctx.wave(1.9);
-      p.roll += 3.2 * ctx.wave(0.82);
-      p.lift -= 0.9 * Math.abs(ctx.wave(0.48));
-      p.sy *= 1 + 0.012 * Math.abs(ctx.wave(0.48));
+      const p = ctx.rest(1.05);
+      p.yaw += 0.018 * ctx.wave(3.4);
+      p.roll += 0.65 * ctx.wave(3.8);
+      p.lift -= 0.035 * Math.abs(ctx.wave(2.2));
       return p;
     }
   },
   talking: {
-    id: 'static-talking',
+    id: 'oat-talking',
     pose: (ctx) => {
-      const p = ctx.rest(0.9);
-      p.pitch += 0.035 * ctx.wave(2.6);
-      p.lift -= 0.32 * Math.abs(ctx.wave(0.3));
+      const p = ctx.rest(1.04);
+      p.pitch += 0.012 * ctx.wave(2.8);
       return p;
     }
   },
   held: {
-    id: 'static-held',
-    pose: (ctx) => ({ ...ctx.base, pitch: 0.1 + ctx.wave(2.8) * 0.12, roll: ctx.wave(1.35) * 5.5, lift: -0.6 })
+    id: 'oat-held',
+    pose: (ctx) => {
+      const p = ctx.rest(1.08);
+      p.pitch += 0.025 * ctx.wave(3.1);
+      p.roll += 1.0 * ctx.wave(2.4);
+      return p;
+    }
   },
   sleeping: {
-    id: 'static-sleeping',
+    id: 'oat-sleeping',
     pose: (ctx) => {
       const p = ctx.rest(1.7);
-      p.pitch += 0.12;
-      p.roll += 4.5;
+      p.pitch += 0.035;
       p.squintL = p.squintR = 0.8;
       return p;
     }
   },
   surprised: {
-    id: 'static-surprised',
+    id: 'oat-surprised',
     pose: (ctx) => {
-      const p = ctx.rest(1);
-      p.lift -= 1.2 * Math.abs(ctx.wave(0.45));
-      p.roll += 1.5 * ctx.wave(0.7);
+      const p = ctx.rest(1.02);
+      p.pitch -= 0.018;
       return p;
     }
   }
 };
 
-const matchBone = (name, pattern) => pattern.test(name.toLowerCase());
-
-export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-rigged.glb') {
+export function createMascot3D(button, modelUrl = '/models/static-plush-custom.glb') {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: 'low-power',
+      premultipliedAlpha: false
+    });
   } catch (error) {
-    console.warn('Static 3D mascot unavailable; keeping the built-in 2D mascot.', error);
+    console.warn('Static 3D mascot unavailable; retaining the accessible fallback.', error);
     return { update() {}, destroy() {} };
   }
 
   const canvas = renderer.domElement;
   canvas.className = 'stm__3d';
   canvas.setAttribute('aria-hidden', 'true');
+  canvas.setAttribute('role', 'presentation');
   button.append(canvas);
+
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(button.clientWidth || 80, button.clientHeight || 80, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.16;
+  renderer.toneMappingExposure = 1.02;
+  renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-  camera.position.set(0, 1.05, 3.45);
-  camera.lookAt(0, 1.0, 0);
-  scene.add(new THREE.HemisphereLight(0xf8e7cd, 0x21150f, 1.85));
-  const key = new THREE.DirectionalLight(0xffdda7, 2.35);
-  key.position.set(-2.5, 4.5, 4.2);
-  scene.add(key);
-  const rim = new THREE.PointLight(0xd39a52, 22, 7, 2);
-  rim.position.set(2.4, 2.5, -1.4);
-  scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xb8c3d0, 0.65);
-  fill.position.set(2.5, 1.2, 3);
-  scene.add(fill);
+  // A fixed orthographic view keeps the complete plush inside the tiny mascot button.
+  // The main mascot controller already moves the button through the viewport; the model
+  // must never replay those large pixel jumps inside this small canvas.
+  const viewHeight = 2.16;
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+  camera.position.set(0, 0.91, 5);
+  camera.lookAt(0, 0.91, 0);
 
-  const root = new THREE.Group();
-  const bodyRoot = new THREE.Group();
-  root.add(bodyRoot);
-  scene.add(root);
+  scene.add(new THREE.HemisphereLight(0xfff4e3, 0x574536, 1.65));
+  const key = new THREE.DirectionalLight(0xffe7c8, 2.0);
+  key.position.set(-2.4, 3.8, 4.4);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xd8dfeb, 0.72);
+  fill.position.set(2.6, 1.6, 3.2);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xf0c99b, 0.85);
+  rim.position.set(1.2, 3.2, -2.5);
+  scene.add(rim);
+
+  const characterRoot = new THREE.Group();
+  characterRoot.name = 'StaticPlushMotionRoot';
+  scene.add(characterRoot);
+
   const clock = new THREE.Clock();
-  let model = null;
-  let bones = { head: [], spine: [], armL: [], armR: [], legL: [], legR: [], antenna: [] };
-  let eyes = [];
-  let mouth = [];
-  let lastStateId = '';
+  const loader = new GLTFLoader();
+  let gltfScene = null;
+  let ready = false;
   let destroyed = false;
-  let stateAge = 0;
-  let stateStarted = clock.getElapsedTime();
+  let lastTime = null;
+  let currentStateId = '';
+  let stateStarted = 0;
+  let resizeObserver = null;
+  let resizePending = true;
   let lastWidth = 0;
   let lastHeight = 0;
+  let warnedRender = false;
+  const motion = { headX: 0, headY: 0, headZ: 0, bodyX: 0, bodyZ: 0, armL: 0, armR: 0, legL: 0, legR: 0 };
+
+  const parts = {};
+  const remember = (root, names) => {
+    names.forEach((name) => {
+      const node = root.getObjectByName(name);
+      if (node) parts[name] = node;
+    });
+  };
 
   const resize = () => {
     const width = Math.max(1, button.clientWidth || 80);
     const height = Math.max(1, button.clientHeight || 80);
-    if (width === lastWidth && height === lastHeight) return;
+    if (!resizePending && width === lastWidth && height === lastHeight) return;
+    resizePending = false;
     lastWidth = width;
     lastHeight = height;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+    const aspect = width / height;
+    camera.left = -viewHeight * aspect * 0.5;
+    camera.right = viewHeight * aspect * 0.5;
+    camera.top = viewHeight * 0.5;
+    camera.bottom = -viewHeight * 0.5;
     camera.updateProjectionMatrix();
   };
 
-  const recordBone = (node, group, regex) => {
-    if (matchBone(node.name || '', regex)) group.push({ node, rest: node.quaternion.clone() });
-  };
-
-  const loader = new GLTFLoader();
-  loader.load(modelUrl, (gltf) => {
-    if (destroyed) return;
-    model = gltf.scene;
-    model.traverse((node) => {
-      if (node.isMesh) {
-        node.castShadow = false;
-        node.receiveShadow = false;
-        if (node.material) {
-          const materials = Array.isArray(node.material) ? node.material : [node.material];
-          materials.forEach((material) => {
-            if ('roughness' in material && material.roughness < 0.24) material.roughness = 0.36;
-            if ('envMapIntensity' in material) material.envMapIntensity = 0.8;
-          });
-        }
-        if (matchBone(node.name || '', /eye|iris|pupil|eyelid/)) eyes.push({ node, scale: node.scale.clone(), position: node.position.clone() });
-        if (matchBone(node.name || '', /mouth|jaw|lip/)) mouth.push({ node, scale: node.scale.clone() });
-      }
-      if (node.isBone) {
-        recordBone(node, bones.head, /head|neck/);
-        recordBone(node, bones.spine, /spine|chest|torso/);
-        recordBone(node, bones.armL, /^l_.*(?:upperarm|forearm|hand|clavicle)|left.*(?:arm|shoulder|hand)/);
-        recordBone(node, bones.armR, /^r_.*(?:upperarm|forearm|hand|clavicle)|right.*(?:arm|shoulder|hand)/);
-        recordBone(node, bones.legL, /^l_.*(?:thigh|calf|foot|toe)|left.*(?:leg|thigh|foot)/);
-        recordBone(node, bones.legR, /^r_.*(?:thigh|calf|foot|toe)|right.*(?:leg|thigh|foot)/);
-        recordBone(node, bones.antenna, /antenna|aerial/);
+  const disposeScene = (root) => {
+    root?.traverse((node) => {
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        materials.forEach((material) => material.dispose());
       }
     });
+  };
 
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    const fit = 1.9 / Math.max(0.01, size.y);
-    model.scale.setScalar(fit);
-    model.position.set(-center.x * fit, -bounds.min.y * fit, -center.z * fit);
-    bodyRoot.add(model);
-    bodyRoot.updateMatrixWorld(true);
-
-    // Inspect the custom definition once with OpenBotAvatar; the same definition powers every state below.
-    avatarFrame(definition, { state: states.idle, mood: 'neutral', time: 0, size: 96 });
+  loader.load(modelUrl, (gltf) => {
+    if (destroyed) {
+      disposeScene(gltf.scene);
+      return;
+    }
+    gltfScene = gltf.scene;
+    gltfScene.name = 'StaticOriginalPlush';
+    gltfScene.traverse((node) => {
+      if (!node.isMesh) return;
+      // Disable frustum culling on this tiny animated character. Animated child pivots
+      // must not make the renderer incorrectly discard a mesh for a frame.
+      node.frustumCulled = false;
+      node.castShadow = false;
+      node.receiveShadow = false;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => {
+        if ('roughness' in material) material.roughness = Math.max(material.roughness, 0.88);
+        if ('metalness' in material) material.metalness = 0;
+        if ('envMapIntensity' in material) material.envMapIntensity = 0.45;
+      });
+    });
+    characterRoot.add(gltfScene);
+    remember(gltfScene, [
+      'HeadPivot', 'BodyPivot', 'Arm_L', 'Arm_R', 'Leg_L', 'Leg_R',
+      'Ear_L', 'Ear_R', 'Eye_L', 'Eye_R', 'EyeGlint_L', 'EyeGlint_R', 'Mouth'
+    ]);
+    ready = true;
+    resizePending = true;
+    resize();
+    // Hide the old SVG only after the new custom model is loaded and has rendered.
+    renderOnce();
     button.classList.add('has-3d');
   }, undefined, (error) => {
-    console.warn(`Could not load ${modelUrl}; keeping the built-in 2D mascot.`, error);
+    console.warn(`Could not load the custom plush model at ${modelUrl}; retaining the fallback.`, error);
   });
 
-  const applyBonePose = (list, euler) => {
-    list.forEach(({ node, rest }) => {
-      node.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(euler));
-    });
-  };
+  function renderOnce() {
+    if (destroyed) return;
+    resize();
+    try {
+      renderer.render(scene, camera);
+    } catch (error) {
+      if (!warnedRender) {
+        warnedRender = true;
+        console.warn('Static 3D mascot render failed; retaining the fallback.', error);
+      }
+    }
+  }
 
   function update(input = {}) {
-    if (destroyed || !model) return;
-    resize();
+    if (destroyed || !ready) return;
     const now = Number.isFinite(input.time) ? input.time : clock.getElapsedTime();
+    const dt = lastTime === null ? 1 / 60 : clamp(now - lastTime, 1 / 120, 1 / 24);
+    lastTime = now;
+
     const selectedState = input.sleep ? states.sleeping
       : input.mode === 'held' || input.mode === 'fall' || input.mode === 'disc' ? states.held
         : input.rage || input.mad > 0.9 ? states.surprised
           : input.talking ? states.talking
-            : input.playing || input.dance ? states.groove : states.idle;
-    const stateId = selectedState.id;
-    if (stateId !== lastStateId) {
-      lastStateId = stateId;
+            : input.playing || input.dance ? states.groove
+              : states.idle;
+
+    if (selectedState.id !== currentStateId) {
+      currentStateId = selectedState.id;
       stateStarted = now;
     }
-    stateAge = Math.max(0, now - stateStarted);
-    const mood = input.happy ? 'happy' : 'neutral';
-    const gaze = { x: clamp(input.gazeX || 0, -1, 1), y: clamp(input.gazeY || 0, -1, 1), weight: 0.85 };
+
     const pose = computePose({
       seed: 0x4a5344,
       time: now,
       state: selectedState,
-      mood,
-      stateAge,
+      mood: input.happy ? 'happy' : 'neutral',
+      stateAge: Math.max(0, now - stateStarted),
       reducedMotion: !!input.reducedMotion,
-      gaze
+      gaze: {
+        x: clamp(input.gazeX || 0, -1, 1),
+        y: clamp(input.gazeY || 0, -1, 1),
+        weight: 0.65
+      }
     });
 
-    const size = Math.max(1, input.size || 80);
-    const hop = ((input.bob || 0) + (input.air || 0)) / size * 2.05;
-    const squash = clamp(input.squash || 0, 0, 1.2);
-    // Keep the plush facing the camera. Direction changes are subtle; the old body-wide
-    // 0.72 rad turn made the character present its profile/back instead of its face.
-    const faceBias = (input.face || 1) < 0 ? -0.035 : 0.035;
-    const facingYaw = clamp(faceBias + clamp(input.lookX || 0, -1, 1) * 0.025 + pose.yaw * 0.2, -0.14, 0.14);
-
-    root.position.y = hop - pose.lift * 0.018;
-    root.rotation.set(0, MODEL_FORWARD_YAW + facingYaw, 0);
-    const nod = pose.pitch + clamp(input.lookY || 0, -1, 1) * 0.08 + (input.tilt || 0) * Math.PI / 180;
-    const roll = pose.roll * Math.PI / 180 + (input.lean || 0) * Math.PI / 180 + (input.rot || 0) * Math.PI / 180;
-    // With +X as the source forward axis, nodding is local Z and rolling is local X.
-    bodyRoot.rotation.set(roll, 0, nod);
-    // Local Z is the character's screen-width axis after the -90° forward correction.
-    bodyRoot.scale.set(1, pose.sy * (1 - squash * 0.15), pose.sx * (1 + squash * 0.13));
-
+    const lookX = clamp(input.lookX || 0, -1, 1);
+    const lookY = clamp(input.lookY || 0, -1, 1);
     const stride = input.walking ? Math.sin(input.walkPhase || 0) : 0;
-    const dance = input.dance ? 1 : 0;
-    const pulse = (input.playing ? input.pulse || 0 : 0) + dance * Math.abs(wave(now, 0.72)) * 0.08;
-    applyBonePose(bones.spine, new THREE.Euler(-pose.pitch * 0.25, 0, pose.roll * Math.PI / 360));
-    const headYaw = clamp(pose.gazeX * 0.12 + clamp(input.lookX || 0, -1, 1) * 0.055, -0.14, 0.14);
-    const headPitch = clamp(-pose.gazeY * 0.12 - clamp(input.lookY || 0, -1, 1) * 0.05, -0.12, 0.12);
-    applyBonePose(bones.head, new THREE.Euler(headPitch, headYaw, pose.roll * Math.PI / 360));
-    applyBonePose(bones.armL, new THREE.Euler(0, 0, stride * 0.2 - pulse * 0.26));
-    applyBonePose(bones.armR, new THREE.Euler(0, 0, -stride * 0.2 + pulse * 0.26));
-    applyBonePose(bones.legL, new THREE.Euler(stride * 0.3 + pulse * 0.08, 0, 0));
-    applyBonePose(bones.legR, new THREE.Euler(-stride * 0.3 - pulse * 0.08, 0, 0));
-    applyBonePose(bones.antenna, new THREE.Euler(0, pose.gazeX * 0.08, Math.sin(now * 2.1) * 0.04 + pose.roll * Math.PI / 500));
+    const groove = input.playing || input.dance ? Math.sin(now * 2.1) * 0.025 : 0;
+    const talking = !!input.talking;
+    const reduced = !!input.reducedMotion;
 
-    const blink = Math.max(pose.blink, clamp(input.blink || 0, 0, 1));
-    eyes.forEach(({ node, scale, position }) => {
-      node.scale.set(scale.x, scale.y * Math.max(0.055, 1 - blink * 0.95), scale.z);
-      node.position.set(position.x + pose.gazeX * 0.018, position.y - pose.gazeY * 0.014, position.z);
-    });
-    const mouthOpen = clamp(input.mouth || 0, 0, 1);
-    mouth.forEach(({ node, scale }) => node.scale.set(scale.x, scale.y * (0.75 + mouthOpen * 0.7), scale.z));
+    // The parent button already moves, jumps, falls and gets dragged around the screen.
+    // Keep the avatar's internal displacement tiny so it can never leave its own canvas.
+    const breath = reduced ? 0 : Math.sin(now * 2.0) * 0.009;
+    const rootBob = reduced ? 0 : Math.sin(now * 1.45) * 0.006;
+    characterRoot.position.set(0, 0.004 + rootBob, 0);
+    characterRoot.rotation.set(0, clamp(pose.yaw * 0.035, -0.035, 0.035), 0);
 
-    renderer.render(scene, camera);
+    const head = parts.HeadPivot;
+    if (head) {
+      motion.headY = smoothTo(motion.headY, clamp(lookX * 0.055 + (pose.gazeX || 0) * 0.045, -0.085, 0.085), dt);
+      motion.headX = smoothTo(motion.headX, clamp(-lookY * 0.035 - (pose.gazeY || 0) * 0.035 + pose.pitch * 0.12, -0.075, 0.075), dt);
+      motion.headZ = smoothTo(motion.headZ, reduced ? 0 : clamp(pose.roll * Math.PI / 180 * 0.12, -0.025, 0.025), dt);
+      head.rotation.set(motion.headX, motion.headY, motion.headZ);
+      head.position.y = 1.28 + breath * 0.45;
+    }
+
+    const body = parts.BodyPivot;
+    if (body) {
+      motion.bodyX = smoothTo(motion.bodyX, reduced ? 0 : clamp(pose.pitch * 0.045, -0.018, 0.018), dt);
+      motion.bodyZ = smoothTo(motion.bodyZ, reduced ? 0 : clamp(pose.roll * Math.PI / 180 * 0.06 + groove, -0.045, 0.045), dt);
+      body.rotation.set(motion.bodyX, 0, motion.bodyZ);
+      body.scale.y = 1 + breath;
+    }
+
+    motion.armL = smoothTo(motion.armL, reduced ? 0 : -stride * 0.065 - groove * 0.65 - (talking ? 0.012 : 0), dt);
+    motion.armR = smoothTo(motion.armR, reduced ? 0 : stride * 0.065 + groove * 0.65 + (talking ? 0.012 : 0), dt);
+    if (parts.Arm_L) parts.Arm_L.rotation.z = motion.armL;
+    if (parts.Arm_R) parts.Arm_R.rotation.z = motion.armR;
+
+    motion.legL = smoothTo(motion.legL, reduced ? 0 : stride * 0.035, dt);
+    motion.legR = smoothTo(motion.legR, reduced ? 0 : -stride * 0.035, dt);
+    if (parts.Leg_L) parts.Leg_L.rotation.x = motion.legL;
+    if (parts.Leg_R) parts.Leg_R.rotation.x = motion.legR;
+
+    if (parts.Ear_L) parts.Ear_L.rotation.z = -0.18 + (reduced ? 0 : wave(now, 4.8) * 0.012);
+    if (parts.Ear_R) parts.Ear_R.rotation.z = 0.18 - (reduced ? 0 : wave(now, 4.8, 0.7) * 0.012);
+
+    const blink = clamp(Math.max(pose.blink || 0, input.blink || 0), 0, 1);
+    for (const name of ['Eye_L', 'Eye_R', 'EyeGlint_L', 'EyeGlint_R']) {
+      const eye = parts[name];
+      if (!eye) continue;
+      if (!eye.userData.baseScale) eye.userData.baseScale = eye.scale.clone();
+      const base = eye.userData.baseScale;
+      eye.scale.set(base.x, base.y * Math.max(0.045, 1 - blink * 0.96), base.z);
+    }
+
+    const mouth = parts.Mouth;
+    if (mouth) {
+      const open = clamp(input.mouth || 0, 0, 1);
+      mouth.scale.y = 0.78 + open * 0.45;
+    }
+
+    renderOnce();
   }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => { resizePending = true; });
+    resizeObserver.observe(button);
+  }
+  const onResize = () => { resizePending = true; };
+  window.addEventListener('resize', onResize, { passive: true });
+  resize();
 
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    resizeObserver?.disconnect();
+    window.removeEventListener('resize', onResize);
     button.classList.remove('has-3d');
-    if (model) {
-      model.traverse((node) => {
-        if (node.geometry) node.geometry.dispose();
-        if (node.material) {
-          const materials = Array.isArray(node.material) ? node.material : [node.material];
-          materials.forEach((material) => material.dispose());
-        }
-      });
-    }
+    disposeScene(gltfScene);
     renderer.dispose();
     canvas.remove();
   }
 
-  resize();
   return { update, destroy };
 }
