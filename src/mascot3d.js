@@ -225,20 +225,20 @@ export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-r
 
     root.position.y = hop - pose.lift * 0.018;
     root.rotation.set(0, MODEL_FORWARD_YAW + facingYaw, 0);
-    bodyRoot.rotation.set(
-      pose.pitch + (input.lookY || 0) * 0.08 + (input.tilt || 0) * Math.PI / 180,
-      0,
-      pose.roll * Math.PI / 180 + (input.lean || 0) * Math.PI / 180 + (input.rot || 0) * Math.PI / 180
-    );
+    const nod = pose.pitch + clamp(input.lookY || 0, -1, 1) * 0.08 + (input.tilt || 0) * Math.PI / 180;
+    const roll = pose.roll * Math.PI / 180 + (input.lean || 0) * Math.PI / 180 + (input.rot || 0) * Math.PI / 180;
+    // With +X as the source forward axis, nodding is local Z and rolling is local X.
+    bodyRoot.rotation.set(roll, 0, nod);
+    // Local Z is the character's screen-width axis after the -90° forward correction.
     bodyRoot.scale.set(1, pose.sy * (1 - squash * 0.15), pose.sx * (1 + squash * 0.13));
 
     const stride = input.walking ? Math.sin(input.walkPhase || 0) : 0;
     const dance = input.dance ? 1 : 0;
     const pulse = (input.playing ? input.pulse || 0 : 0) + dance * Math.abs(wave(now, 0.72)) * 0.08;
-    applyBonePose(bones.spine, new THREE.Euler(-pose.pitch * 0.25, 0, pose.roll * Math.PI / 360));
+    applyBonePose(bones.spine, new THREE.Euler(pose.roll * Math.PI / 720, 0, -pose.pitch * 0.25));
     const headYaw = clamp(pose.gazeX * 0.12 + clamp(input.lookX || 0, -1, 1) * 0.055, -0.14, 0.14);
     const headPitch = clamp(-pose.gazeY * 0.12 - clamp(input.lookY || 0, -1, 1) * 0.05, -0.12, 0.12);
-    applyBonePose(bones.head, new THREE.Euler(headPitch, headYaw, pose.roll * Math.PI / 360));
+    applyBonePose(bones.head, new THREE.Euler(pose.roll * Math.PI / 360, headYaw, headPitch));
     applyBonePose(bones.armL, new THREE.Euler(0, 0, stride * 0.2 - pulse * 0.26));
     applyBonePose(bones.armR, new THREE.Euler(0, 0, -stride * 0.2 + pulse * 0.26));
     applyBonePose(bones.legL, new THREE.Euler(stride * 0.3 + pulse * 0.08, 0, 0));
