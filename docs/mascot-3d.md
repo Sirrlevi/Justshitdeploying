@@ -4,9 +4,9 @@
 
 The mascot behavior loop remains in `src/mascot.js`; the visible 3D view is mounted by `src/mascot3d.js` with Three.js and the custom GLB at `public/models/static-plush-mascot-rigged.glb`. The generated, unrigged source model is `public/models/static-plush-mascot.glb`. The model uses PBR materials and is normalized to the existing fixed mascot button; the Three.js layer follows the same `M.x`, `M.y`, audio, mood, movement and interaction state already produced by the mascot loop.
 
-The rigged GLB is about 4.24 MiB: one skinned mesh/material with three embedded image maps and a 41-joint biped. The rig has no baked animation clips; movement is driven by the local controller so it can respond to the original behavior loop in real time.
+The rigged GLB is about 4.24 MiB: one skinned mesh/material with three embedded image maps and a 41-joint biped. It has no baked animation clips, separate eye/mouth meshes or facial morph targets, so the local controller drives breathing, head, spine and limb motion; true eyelid blinking and mesh-based lip-sync require a revised facial rig/GLB. The body yaw is deliberately constrained to a small range so movement never turns the face away from the viewer.
 
-The legacy SVG remains in the DOM to preserve its expressive eyes/mouth, antenna and belly hotspots, arm/mic/chalk overlays, measurement hooks, hit testing and WebGL fallback. Once the GLB loads, only the old body silhouette and duplicate feet are hidden; the animated face and interaction features remain layered over the plush 3D body. If WebGL creation or model loading fails, the complete old SVG stays visible. Message bubbles, dragging/carrying, collision avoidance, the tour, nickname and easter eggs continue to run in the original behavior code.
+The legacy SVG remains in the DOM as the original behavior/hit-test scaffold and as a complete fallback, but it is fully hidden visually after the GLB loads. The 3D canvas is then the only visible mascot body: no old SVG eyes, mouth, blush, antenna, feet or duplicate silhouette are composited over it. The outer mascot button, message bubbles, dragging/carrying, collision avoidance, the tour, nickname, flashlight rig and easter eggs continue to run in the original behavior code. If WebGL creation or model loading fails, the complete old SVG is shown again.
 
 ## OpenBotAvatar relationship
 
