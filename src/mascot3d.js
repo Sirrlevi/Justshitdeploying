@@ -16,6 +16,8 @@ if (!definitionResult.ok) throw new Error(`Invalid custom Static avatar definiti
 const definition = definitionResult.value;
 
 const TAU = Math.PI * 2;
+// This GLB is authored facing +X; the scene camera is on +Z, so rotate it toward the viewer.
+const MODEL_FORWARD_YAW = -Math.PI / 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wave = (time, period, phase = 0) => Math.sin((TAU * time) / period + phase);
 
@@ -167,7 +169,7 @@ export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-r
     const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const fit = 2.04 / Math.max(0.01, size.y);
+    const fit = 1.9 / Math.max(0.01, size.y);
     model.scale.setScalar(fit);
     model.position.set(-center.x * fit, -bounds.min.y * fit, -center.z * fit);
     bodyRoot.add(model);
@@ -222,13 +224,13 @@ export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-r
     const facingYaw = clamp(faceBias + clamp(input.lookX || 0, -1, 1) * 0.025 + pose.yaw * 0.2, -0.14, 0.14);
 
     root.position.y = hop - pose.lift * 0.018;
-    root.rotation.set(0, facingYaw, 0);
+    root.rotation.set(0, MODEL_FORWARD_YAW + facingYaw, 0);
     bodyRoot.rotation.set(
       pose.pitch + (input.lookY || 0) * 0.08 + (input.tilt || 0) * Math.PI / 180,
       0,
       pose.roll * Math.PI / 180 + (input.lean || 0) * Math.PI / 180 + (input.rot || 0) * Math.PI / 180
     );
-    bodyRoot.scale.set(pose.sx * (1 + squash * 0.13), pose.sy * (1 - squash * 0.15), 1);
+    bodyRoot.scale.set(1, pose.sy * (1 - squash * 0.15), pose.sx * (1 + squash * 0.13));
 
     const stride = input.walking ? Math.sin(input.walkPhase || 0) : 0;
     const dance = input.dance ? 1 : 0;
