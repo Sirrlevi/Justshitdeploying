@@ -216,11 +216,13 @@ export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-r
     const size = Math.max(1, input.size || 80);
     const hop = ((input.bob || 0) + (input.air || 0)) / size * 2.05;
     const squash = clamp(input.squash || 0, 0, 1.2);
-    const faceYaw = (input.face || 1) < 0 ? -0.38 : 0.38;
-    const movementYaw = clamp((input.lookX || 0) * 0.18 + pose.yaw, -0.72, 0.72);
+    // Keep the plush facing the camera. Direction changes are subtle; the old body-wide
+    // 0.72 rad turn made the character present its profile/back instead of its face.
+    const faceBias = (input.face || 1) < 0 ? -0.035 : 0.035;
+    const facingYaw = clamp(faceBias + clamp(input.lookX || 0, -1, 1) * 0.025 + pose.yaw * 0.2, -0.14, 0.14);
 
     root.position.y = hop - pose.lift * 0.018;
-    root.rotation.set(0, faceYaw + movementYaw, 0);
+    root.rotation.set(0, facingYaw, 0);
     bodyRoot.rotation.set(
       pose.pitch + (input.lookY || 0) * 0.08 + (input.tilt || 0) * Math.PI / 180,
       0,
@@ -232,7 +234,9 @@ export function createMascot3D(button, modelUrl = '/models/static-plush-mascot-r
     const dance = input.dance ? 1 : 0;
     const pulse = (input.playing ? input.pulse || 0 : 0) + dance * Math.abs(wave(now, 0.72)) * 0.08;
     applyBonePose(bones.spine, new THREE.Euler(-pose.pitch * 0.25, 0, pose.roll * Math.PI / 360));
-    applyBonePose(bones.head, new THREE.Euler(-pose.gazeY * 0.12 - (input.lookY || 0) * 0.08, pose.gazeX * 0.16 + (input.lookX || 0) * 0.12, pose.roll * Math.PI / 360));
+    const headYaw = clamp(pose.gazeX * 0.12 + clamp(input.lookX || 0, -1, 1) * 0.055, -0.14, 0.14);
+    const headPitch = clamp(-pose.gazeY * 0.12 - clamp(input.lookY || 0, -1, 1) * 0.05, -0.12, 0.12);
+    applyBonePose(bones.head, new THREE.Euler(headPitch, headYaw, pose.roll * Math.PI / 360));
     applyBonePose(bones.armL, new THREE.Euler(0, 0, stride * 0.2 - pulse * 0.26));
     applyBonePose(bones.armR, new THREE.Euler(0, 0, -stride * 0.2 + pulse * 0.26));
     applyBonePose(bones.legL, new THREE.Euler(stride * 0.3 + pulse * 0.08, 0, 0));
