@@ -2,6 +2,7 @@
    It reads the real player state, lip-syncs to the real audio level, and only ever stands in free space
    or on the outer edge of things (it never covers text or controls). */
 import { BeatTracker } from './beat.js';
+import { createPet3D } from './mascot-fur.js';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0], cl = (v, a, b) => Math.min(b, Math.max(a, v));
 const PAPER = '#f4ecd9', INK = '#1d140e', BR = '#d9b47a', TAU = Math.PI * 2;
@@ -142,15 +143,18 @@ export function initMascot(S, audio, api) {
   bub.setAttribute('role', 'status');
   const ring = Object.assign(document.createElement('div'), { className: 'mring', hidden: true });
   document.body.append(ring, bub, btn, spot, rig, namePanel, nameDoodle);
-  let visual3D = { update() {}, destroy() {} };
-  import('./mascot3d.js').then(({ createMascot3D }) => {
-    if (alive) visual3D = createMascot3D(btn);
-  }).catch((error) => console.warn('3D mascot module unavailable; keeping the built-in 2D mascot.', error));
   btn.classList.add('on');
   btn.style.transform = `translate3d(${Math.max(8, innerWidth / 2 - 36)}px,${Math.max(64, innerHeight * .16)}px,0)`;
   const q = (c) => btn.querySelector('.' + c), E = Object.fromEntries('bd sh sh0 bhalo bel fl fr an bu el er mo mo2 al al2 hl ar ar2 hr mc bi fg mnst brs bl br tg'.split(' ').map((c) => [c, q(c)]));
   const pps = btn.querySelectorAll('.pp'), bsvg = bub.querySelector('svg'), tt = bub.querySelector('b'), gg = bub.querySelector('i');
   const lids = [...btn.querySelectorAll('.lid')], los = [...btn.querySelectorAll('.lo')];
+  // The 3D body. The SVG above stays as its hidden skeleton (hands, tummy button and bulb are measured on it) and is what shows if WebGL2 is missing.
+  const pet = createPet3D(btn, { reduce });
+  if (pet) {
+    rig.classList.add('p3d');
+    E.an.setAttribute('d', 'M50 10Q46-2 50-12'); [E.bu, E.bhalo].forEach((c) => { c.setAttribute('cx', 50); c.setAttribute('cy', -12); });   // the 3D antenna grows from the middle of the head
+  }
+  const num = (el, a) => +el.getAttribute(a);
   let size = 72, BW = 29, BH = 63, gen = 0, alive = true, playing = false, idleAt = performance.now(), T0 = 0, B = null, ht = 0, noteT = 0, told = new Set(), queue = [], lastIdx = S.rec.index, needleT = 0, tapN = 0, welcomed = false, tourT = performance.now() + 9000, mx = -1, my = -1;
   const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0,
     L: { a: 102, l: 22, ta: 102, tl: 22 }, Rm: { a: 78, l: 22, ta: 78, tl: 22 } };
@@ -1225,8 +1229,10 @@ export function initMascot(S, audio, api) {
     bliss: { cover: .5, tilt: 0, low: .5, smile: 1, brow: .1, bt: -2, pup: 1.1 }, dreamy: { cover: .38, tilt: -5, low: .25, smile: .45, brow: .25, bt: -5, pup: 1.2 }, hyped: { cover: 0, tilt: 0, low: .35, smile: 1, brow: 1, bt: -6, pup: 1.28 },
   };
   const FS = { ...MOODS.calm }, mood = (n, s = 2) => { M.mood = { n, t: s }; };
+  let moodName = 'calm';
   function faceTarget() {
     const base = M.sleep ? 'sleepy' : M.dizzy > 0 ? 'dizzy' : M.mode === 'held' || M.mode === 'fall' ? 'scared' : raging ? 'angry' : M.petting ? 'happy' : M.mood.t > 0 ? M.mood.n : M.mad > .35 ? 'angry' : playing ? musicFace() : 'calm';
+    moodName = base;
     const f = { ...MOODS[base] }, a = raging ? 1 : cl((M.mad - .15) / .85, 0, 1); if (a > 0 && base !== 'angry') for (const key in f) f[key] = lerp(f[key], MOODS.angry[key], a * .8);
     if (M.sleep) f.cover = .97; f.low = cl(f.low + M.glad * .4, 0, .85); return f;
   }
@@ -1555,7 +1561,7 @@ export function initMascot(S, audio, api) {
     // arms + mic
     const wk = M.go && !M.grip && !M.dance && !M.eff && !M.gs && !micHeld() ? cl(M.vel / 160, 0, 1) : 0, trail = wk * 9, wob = wk * Math.sin(M.ph) * 14;       // walking: arms trail a little and swing against each other
     const sw = Math.sin(t * 1.7) * 2.5, A = (m, ln, hd, px, w, l2) => { m.a += (m.ta - m.a) * k; m.l += (m.tl - m.l) * k; const a = ((m.a + sw * w + trail + wob * w) * Math.PI) / 180, x = px + Math.cos(a) * m.l, y = 68 + Math.sin(a) * m.l; ln.setAttribute('x1', px); ln.setAttribute('y1', 68); ln.setAttribute('x2', x); ln.setAttribute('y2', y); l2.setAttribute('x1', px - 2); l2.setAttribute('y1', 66); l2.setAttribute('x2', x - 2); l2.setAttribute('y2', y - 2); hd.setAttribute('cx', x); hd.setAttribute('cy', y); return [x, y]; };
-    A(M.L, E.al, E.hl, 12, 1, E.al2); const [hxr, hyr] = A(M.Rm, E.ar, E.hr, 88, -1, E.ar2);
+    const [hxl, hyl] = A(M.L, E.al, E.hl, 12, 1, E.al2); const [hxr, hyr] = A(M.Rm, E.ar, E.hr, 88, -1, E.ar2);
     E.mc.setAttribute('transform', `translate(${hxr} ${hyr})rotate(${(-12 + (sing ? Math.sin(t * 6) * 5 : 0)).toFixed(1)})scale(${(1.45 * M.mic * (1 + (sing ? lv * .08 : 0))).toFixed(3)})`); E.mc.style.display = M.mic > .03 ? '' : 'none';
     if (sing && now > noteT) { noteT = now + R(560, 980); notes(); }     // a note every beat or so, every time the mic is out
     E.fg.style.display = M.fing ? '' : 'none'; if (M.fing) E.fg.setAttribute('transform', `translate(${hxr} ${hyr})scale(1.3)rotate(${(Math.sin(now / 45) * 6).toFixed(1)})`);     // the middle finger: big, and it trembles with rage
@@ -1578,7 +1584,8 @@ export function initMascot(S, audio, api) {
     } else if (rig.classList.contains('on') || spot.classList.contains('lit')) {
       rig.classList.remove('on', 'lit'); spot.classList.remove('lit');
     }
-    E.an.setAttribute('transform', `rotate(${(Math.sin(t * 3) * 5 + lv * 14 + bpulse * 12 * M.bdir + (M.sleep ? 14 : 0)).toFixed(2)} 34 12)`); M.idea = Math.max(0, M.idea - dt);
+    const antenna = Math.sin(t * 3) * 5 + lv * 14 + bpulse * 12 * M.bdir + (M.sleep ? 14 : 0);
+    E.an.setAttribute('transform', `rotate(${antenna.toFixed(2)} ${pet ? '50 10' : '34 12'})`); M.idea = Math.max(0, M.idea - dt);
     E.bu.setAttribute('opacity', M.idea > 0 ? 1 : cl(M.sleep ? .15 : playing ? .35 + lv + bpulse * .35 : .55 + Math.sin(t * 2) * .35, 0, 1).toFixed(2));
     E.bhalo.setAttribute('opacity', M.idea > 0 ? (cl(M.idea * 1.6, 0, 1) * (.65 + .35 * Math.sin(t * 28))).toFixed(2) : (bpulse * .35).toFixed(2));
     // body
@@ -1599,10 +1606,20 @@ export function initMascot(S, audio, api) {
     E.sh0.setAttribute('cy', (117 + M.air / u1).toFixed(1)); E.sh0.setAttribute('rx', (17 * (1 - lift * .55) * sqz).toFixed(1)); E.sh0.setAttribute('opacity', (.6 * sc * (1 - lift * .9)).toFixed(2));
     if (M.sleep && now > zT) { zT = now + R(1900, 2800); zzz(); }
     const jx = (M.eff ? Math.sin(t * 55) * 1.4 * M.eff : raging ? Math.sin(t * 40) * 2 : 0) + (M.shake > 0 ? Math.sin(t * 50) * 1.3 : 0), mk = Math.round(Math.min(1.5, M.mad) * 20), key = mk * 100 + Math.round(M.mon * 10) * 10 + Math.round(M.pet * 5);
-    if (key !== lastF) { lastF = key; const v = mk / 20; btn.style.filter = v > .02 || M.mon > .3 ? `hue-rotate(${-24 * v}deg) saturate(${1 + 1.5 * v}) brightness(${1 + .1 * v})${M.mon > .3 ? ' drop-shadow(0 0 12px rgba(255,70,40,.85))' : ''}` : ''; btn.style.setProperty('--bl', (.35 + .5 * M.pet + .25 * Math.min(1, M.mad)).toFixed(2)); E.mnst.setAttribute('opacity', M.mon.toFixed(2)); }
+    if (key !== lastF) { lastF = key; const v = mk / 20; btn.style.filter = v > .02 || M.mon > .3 ? `${pet ? '' : `hue-rotate(${-24 * v}deg) saturate(${1 + 1.5 * v}) brightness(${1 + .1 * v})`}${M.mon > .3 ? ' drop-shadow(0 0 12px rgba(255,70,40,.85))' : ''}`.trim() : ''; btn.style.setProperty('--bl', (.35 + .5 * M.pet + .25 * Math.min(1, M.mad)).toFixed(2)); E.mnst.setAttribute('opacity', M.mon.toFixed(2)); }
     const big = 1 + .28 * M.mon; btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${(1 + M.sq * .18) * big},${(1 - M.sq * .28) * big})`;
-    visual3D.update({ time: t, size, mode: M.mode, sleep: M.sleep, playing, dance: M.dance, talking: !!B || (playing && isSinging()), happy: ['happy', 'excited', 'hyped', 'bliss', 'proud', 'smug', 'curious'].includes(M.mood.n) || M.pet > .45, gazeX: M.lx, gazeY: M.ly, lookX: M.lookS, lookY: M.ly, face: M.face, walking: !!M.go, walkPhase: M.ph, tilt: M.tilt, lean: M.lean, rot: M.rot + flipA + headBeat, bob, air: M.air, squash: M.sq, pulse: bpulse + lv * .35, rage: raging, mad: M.mad, blink: M.bl, mouth: mo, reducedMotion: reduce });
     if (B && Math.hypot(B.px - M.x, B.py - M.y) > 8) place();
+    pet?.draw({
+      dt, size, x: M.x, y: M.y, face: M.face, spin: M.sp, roll: M.rot + flipA + headBeat, sx: sc * pop, sy: sc * pop * (1 + (walk ? Math.sin(M.ph * 2) * .03 : breath)), bob,
+      armL: [hxl, hyl], armR: [hxr, hyr], grip: !!M.grip, chalk: !!chalkAim, walking: walk, phase: M.ph, sit: !!sit, sleeping: !!M.sleep, held: M.mode === 'held' || M.mode === 'fall', petting: !!M.petting,
+      footL: [num(E.fl, 'cx'), num(E.fl, 'cy'), num(E.fl, 'ry')], footR: [num(E.fr, 'cx'), num(E.fr, 'cy'), num(E.fr, 'ry')],
+      shadow: { cx: num(E.sh, 'cx'), cy: num(E.sh, 'cy'), rx: num(E.sh, 'rx'), ry: num(E.sh, 'ry'), a: num(E.sh, 'opacity') },
+      contact: { cx: num(E.sh0, 'cx'), cy: num(E.sh0, 'cy'), rx: num(E.sh0, 'rx'), ry: num(E.sh0, 'ry'), a: num(E.sh0, 'opacity') },
+      look: [M.lx * M.face, M.ly], cover, lidTilt: FS.tilt, low: FS.low, pup: FS.pup * (1 + bpulse * .1), wide: M.wide, dizzy: M.dizzy > 0,
+      brow: cl(Math.abs(FS.brow) * 1.1 + Math.abs(FS.bt) / 22, 0, 1), browLift: FS.brow, browTilt: FS.bt, mouth: [mo, M.w, FS.smile], blush: .35 + .5 * M.pet + .25 * Math.min(1, M.mad),
+      mad: btn.classList.contains('mad') ? Math.max(1, M.mad) : M.mad, mon: M.mon, antenna, bulb: num(E.bu, 'opacity'), halo: num(E.bhalo, 'opacity'),
+      mic: M.mic, micTilt: -12 + (sing ? Math.sin(t * 6) * 5 : 0), finger: !!M.fing, mood: moodName, playing, beat: bpulse,
+    });
   }
 
   /* ── wiring ── */
@@ -1671,5 +1688,5 @@ export function initMascot(S, audio, api) {
   measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
   M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
   if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
-  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(); ac.abort(); visual3D.destroy(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); bub.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); };
+  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); bub.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
