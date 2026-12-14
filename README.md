@@ -57,6 +57,7 @@ src/geom.js       deck geometry and tonearm maths
 src/parts.js      SVG artwork for the tonearm, rest stand, cue lever
 src/audio.js      sound engine (decoded audio + AudioWorklet; <audio> fallback). The song you are on loads first (high priority), then the next, then the previous (low priority, one at a time), so a 5-8 MB track no longer competes with its own neighbours for the connection. `bands()` feeds the mascot's beat tracker
 src/beat.js       beat / tempo / drop / mood tracker used by the mascot
+src/mascot-fur.js, src/mascot-fur-shaders.js   the mascot's 3D furry body (hand-written WebGL2, no library)
 public/_headers   cache rules (Cloudflare Pages): songs 7 days, fonts 1 year, songs.json never. Tip: re-encode the 8 MB / 6.6 MB tracks (song4, song5) to ~192 kbps and they load twice as fast
 src/main.js       physics, tonearm state machine, input
 public/worklet.js plays audio at any signed speed
@@ -67,7 +68,9 @@ public/songs/     audio + songs.json
 
 ## Static, the mascot (`src/mascot.js`)
 
-A silent little pet that lives on the page (no mic, no speech, no network; plain SVG/CSS/JS). It reacts to how you treat it.
+A silent little pet that lives on the page (no mic, no speech, no network). It reacts to how you treat it.
+
+- **Body.** A plush 3D creature drawn live with its own WebGL2 renderer (`src/mascot-fur.js`): shell fur that parts under your finger, springy ears and tail, glossy eyes that follow you, paws with toe beans, a record-groove tummy and a brass antenna bulb. No model files and no library. `mascot.js` still runs all the behaviour and hands the renderer one pose per frame. The old flat SVG stays underneath, invisible, because hand and tap positions are measured on it, and it is what shows if WebGL2 is unavailable. Coats (`COATS`): toffee, cream, midnight, chosen in the `createPet3D(btn, { coat })` call.
 
 - **Tour, only when asked, and remembered.** On a first visit a small "want a quick tour?" chip appears. The answer is stored **on the visitor's own device only** (`localStorage` key `static.guide.v1`, with a plain cookie `static_guide` as a fallback): *yes* or *no thanks* = never asked again; ignoring it 3 times = it stops asking. Nothing is sent anywhere. Add `?tour` to the URL (or clear site data) to see the offer again. During the tour the bot walks up to each real control, stands **next to** it, takes hold with both hands, and acts only once its hands are really on it; if it cannot get close enough without covering text (small phones) it says so and moves on. Steps live in `STEPS`.
 - **Real controls, real motion.** Hands follow the control's actual movement: they turn with the volume/trim/power knob by the same angle and direction, ride the cue lever, and carry the tonearm onto the record (`armStart/armMove/armDrop` in `main.js` do exactly what a finger drag does). Strain time is random; sometimes it slips and retries.
