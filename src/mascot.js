@@ -139,10 +139,14 @@ export function initMascot(S, audio, api) {
   nameHeart.innerHTML = '<path d="M36 48C29 40 8 28 8 17 8 7 20 3 27 10L36 19 45 10C52 3 64 7 64 17 64 28 43 40 36 48Z"/>';
   nameDoodle.append(nameDoodleText, nameHeart);
   btn.setAttribute('aria-label', 'Static, the little mascot. Tap to poke it, or drag to carry it.');
-  const bub = Object.assign(document.createElement('div'), { className: 'mbub', hidden: true, innerHTML: '<svg></svg><div class="mtx"><b></b><i></i></div>' });
+  const bub = Object.assign(document.createElement('div'), { className: 'mbub', hidden: true, innerHTML: '<div class="mbi"><svg></svg><div class="mtx"><b></b><i></i></div></div>' });   // .mbi moves and pops, the outer box only positions
   bub.setAttribute('role', 'status');
   const ring = Object.assign(document.createElement('div'), { className: 'mring', hidden: true });
-  document.body.append(ring, bub, btn, spot, rig, namePanel, nameDoodle);
+  const paint = Object.assign(document.createElement('div'), { className: 'mpaint', innerHTML: '<svg width="0" height="0"><defs><linearGradient id="mbubfill" x1="0" y1="0" x2="0" y2="1"><stop class="c1" offset="0"/><stop class="c2" offset="1"/></linearGradient><linearGradient id="mbubline" x1="0" y1="0" x2="0" y2="1"><stop class="e1" offset="0"/><stop class="e2" offset="1"/></linearGradient></defs></svg>' });   // shared colours of every speech card
+  paint.setAttribute('aria-hidden', 'true');
+  const chip = Object.assign(document.createElement('div'), { className: 'mchip', hidden: true });
+  let chipBox = null; const boxOf = (l, t, w, h) => ({ l: l - 6, t: t - 6, r: l + w + 6, b: t + h + 6 });   // the speech card and the prompt keep clear of each other
+  document.body.append(paint, ring, bub, btn, spot, rig, namePanel, nameDoodle, chip);
   btn.classList.add('on');
   btn.style.transform = `translate3d(${Math.max(8, innerWidth / 2 - 36)}px,${Math.max(64, innerHeight * .16)}px,0)`;
   const q = (c) => btn.querySelector('.' + c), E = Object.fromEntries('bd sh sh0 bhalo bel fl fr an bu el er mo mo2 al al2 hl ar ar2 hr mc bi fg mnst brs bl br tg'.split(' ').map((c) => [c, q(c)]));
@@ -202,25 +206,19 @@ export function initMascot(S, audio, api) {
   }
   const goTo = (p, g, jump) => { const path = plan({ x: M.x, y: M.y }, p, rects()); if (!path) return jump ? hop(p.x, p.y, g, 700 + Math.hypot(p.x - M.x, p.y - M.y) * .8) : Promise.reject('x'); return mover((res, rej) => { if (M.go) M.go.rej('x'); M.go = { path, i: 1, res, rej, g, t0: performance.now() }; }); };   // no walkable way (e.g. the deck spans the phone): hop over it
 
-  /* ── manga bubbles ── */
-  const BUB = { say: ['#fffdf6', '#f5e6c4'], think: ['#f6fbff', '#dcebf7'], sly: ['#f6ffdc', '#d4f08e'], angry: ['#fff1ec', '#ffb5a3'], shout: ['#fff4f7', '#ffc3d2'], sleepy: ['#f0f3fb', '#cdd7ea'] };
-  function shape(kind, w, h, tip) {
-    const m = 26, cx = m + w / 2, cy = m + h / 2, [c1, c2] = BUB[kind] || BUB.say, fill = 'url(#bg)';
-    let s = `<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="${m - 12}" x2="0" y2="${m + h + 8}"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>`;
-    if (kind === 'think' || kind === 'sleepy') {                       // fluffy cloud
-      const rx = w / 2 + 3, ry = h / 2 + 2, n = Math.max(8, Math.round(((rx + ry) * Math.PI) / 20)); s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
-      for (let i = 0; i < n; i++) { const a = (i / n) * TAU; s += `<circle cx="${cx + Math.cos(a) * rx}" cy="${cy + Math.sin(a) * ry}" r="11" fill="${fill}"/>`; }
-    } else {                                                            // soft pill with two little cloud bumps
-      const rr = Math.min(h / 2 + 2, 26), bx = m + Math.min(34, w * .25);
-      s += `<rect x="${m - 2}" y="${m - 1}" width="${w + 4}" height="${h + 2}" rx="${rr}" fill="${fill}"/><circle cx="${bx}" cy="${m}" r="${Math.min(12, h * .42)}" fill="${fill}"/><circle cx="${bx + 17}" cy="${m - 3}" r="${Math.min(9, h * .32)}" fill="${fill}"/>`;
-    }
-    s += `<ellipse cx="${cx}" cy="${m + 6}" rx="${Math.max(10, w * .34)}" ry="3.2" fill="#fff" opacity=".55"/>`;
-    const dx = tip.x - cx, dy = tip.y - cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, edge = Math.min(w / 2 / Math.max(Math.abs(ux), .001), h / 2 / Math.max(Math.abs(uy), .001)) + 6;
-    [[7, 0], [4.6, 1], [3, 2]].slice(0, kind === 'think' ? 3 : 2).forEach(([r, i]) => { const f = Math.min(d - 3, edge + 7 + i * (r * 2 + 3)); s += `<circle cx="${cx + ux * f}" cy="${cy + uy * f}" r="${r}" fill="${c2}"/>`; });   // little trail of dots from the bubble to the pet
-    return s;
+  /* ── speech cards ── one walnut-and-brass card with one soft tail for every mood; colours and mood lettering live in styles.css */
+  function shape(w, h, tip) {
+    const m = 26, l = m + .5, t = m + .5, r = m + w - .5, b = m + h - .5, rr = cl((h - 14) / 2, 8, 15);
+    const out = [t - tip.y, tip.x - r, tip.y - b, l - tip.x], side = out.indexOf(Math.max(...out)), flat = side % 2 === 0;   // the edge facing the pet: top, right, bottom, left
+    const [ex, ey] = [[1, 0], [0, 1], [-1, 0], [0, -1]][side], nx = ey, ny = -ex, room = Math.min(rr + 8, (flat ? w : h) / 2);
+    const bx = flat ? cl(tip.x, l + room, r - room) : side === 1 ? r : l, by = flat ? (side ? b : t) : cl(tip.y, t + room, b - room);
+    const lean = cl(((tip.x - bx) * ex + (tip.y - by) * ey) * .4, -6, 6), p = (u, v) => `${(bx + ex * u + nx * v).toFixed(1)} ${(by + ey * u + ny * v).toFixed(1)}`;
+    const tail = (i) => (i === side ? `L${p(-7.5, 0)}Q${p(lean * .3 - 3.2, 1.8)} ${p(lean - 1.8, 7.4)}Q${p(lean, 10.2)} ${p(lean + 1.8, 7.4)}Q${p(lean * .3 + 3.2, 1.8)} ${p(7.5, 0)}` : '');
+    const d = `M${l + rr} ${t}${tail(0)}H${r - rr}A${rr} ${rr} 0 0 1 ${r} ${t + rr}${tail(1)}V${b - rr}A${rr} ${rr} 0 0 1 ${r - rr} ${b}${tail(2)}H${l + rr}A${rr} ${rr} 0 0 1 ${l} ${b - rr}${tail(3)}V${t + rr}A${rr} ${rr} 0 0 1 ${l + rr} ${t}Z`;
+    return { svg: `<path d="${d}" fill="url(#mbubfill)" stroke="url(#mbubline)" stroke-linejoin="round"/>`, ox: bx + nx * 10 + ex * lean, oy: by + ny * 10 + ey * lean };   // ox/oy: the tail tip, which the card grows from
   }
-  function bestSpot(w, h, gap) {
-    const rs = rects(), head = { x: M.x, y: M.y - BH * .55 }, C = [];
+  function bestSpot(w, h, gap, avoid) {
+    const rs = avoid ? rects().concat(avoid) : rects(), head = { x: M.x, y: M.y - BH * .55 }, C = [];
     for (let a = 0; a < 360; a += 30) for (const e of [0, 16]) { const r = (a * Math.PI) / 180; C.push([head.x + Math.cos(r) * (w / 2 + BW + gap + e) - w / 2, head.y + Math.sin(r) * (h / 2 + BH * .62 + gap + e) - h / 2]); }
     const ov = (x, y, k) => Math.max(0, Math.min(x + w, k.r) - Math.max(x, k.l)) * Math.max(0, Math.min(y + h, k.b) - Math.max(y, k.t)); let best = { x: 6, y: 6 }, bs = 1e12;
     for (const [x0, y0] of C) { const x = cl(x0, 6, innerWidth - w - 6), y = cl(y0, 6, innerHeight - h - 6); let s = (Math.abs(x - x0) + Math.abs(y - y0)) * 40 + Math.max(0, y + h / 2 - head.y) * .05; rs.forEach((k) => (s += ov(x, y, k) * (k.n === 'deck' ? 1.2 : k.n ? 3 : 8)));   // text matters most, then props, then the deck art
@@ -228,15 +226,25 @@ export function initMascot(S, audio, api) {
     return best;
   }
   function place() {
-    const { w, h, kind } = B, m = 26, p = bestSpot(w, h, kind === 'think' ? 46 : 18); Object.assign(B, { x: p.x, y: p.y, px: M.x, py: M.y });
+    const { w, h } = B, m = 26, c = chip.hidden ? null : chip.classList.contains('docked') ? boxOf(chip.offsetLeft, chip.offsetTop, chip.offsetWidth, chip.offsetHeight) : chipBox;
+    const p = bestSpot(w, h, 15, c); Object.assign(B, { x: p.x, y: p.y, px: M.x, py: M.y });
     const tip = { x: cl(p.x + w / 2, M.x - BW - 7, M.x + BW + 7) - p.x + m, y: cl(p.y + h / 2, M.y - BH - 7, M.y + 7) - p.y + m };   // tail stops on a margin around the bot: it never touches the face
-    bsvg.setAttribute('width', w + 2 * m); bsvg.setAttribute('height', h + 2 * m); bsvg.innerHTML = shape(kind, w, h, tip); bub.style.transform = `translate(${p.x - m}px,${p.y - m}px)`;
+    const sh = shape(w, h, tip); bsvg.setAttribute('width', w + 2 * m); bsvg.setAttribute('height', h + 2 * m); bsvg.innerHTML = sh.svg;
+    bsvg.parentNode.style.transformOrigin = `${sh.ox}px ${sh.oy}px`; bub.style.transform = `translate(${p.x - m}px,${p.y - m}px)`;
   }
+  const fit = () => {
+    const el = bub.querySelector('.mtx'); el.style.width = ''; const line = Math.max(tt.offsetWidth, gg.offsetWidth);
+    if (line) el.style.width = `${line + 31}px`;   // hug the widest line (15px padding a side), so wrapped text leaves no slack
+    B.w = el.offsetWidth; B.h = el.offsetHeight; place();
+  };
+  // hiding or replacing a card fades a throwaway copy of it, so nothing just blinks out
+  const ghost = (el) => { if (reduce || el.hidden || !alive) return; const g = el.cloneNode(true); g.classList.add('out'); g.removeAttribute('role'); g.setAttribute('aria-hidden', 'true'); document.body.append(g); setTimeout(() => g.remove(), 240); };
   function show(text, kind) {
-    bub.hidden = false; bub.className = 'mbub ' + kind; tt.textContent = ''; gg.textContent = text;
-    const b = bub.querySelector('.mtx'); B = { w: b.offsetWidth, h: b.offsetHeight, kind, text }; place();
+    ghost(bub); bub.hidden = true; void bub.offsetWidth; bub.hidden = false;   // the old card fades while the new one pops out of its tail
+    bub.className = 'mbub still ' + kind; tt.textContent = ''; gg.textContent = text;
+    B = { kind, text }; fit(); void bub.offsetWidth; bub.classList.remove('still');   // placed without a glide; later moves do glide
   }
-  const hide = () => { bub.hidden = true; B = null; M.hold = 0; M.tgt = null; };
+  const hide = () => { ghost(bub); bub.hidden = true; B = null; M.hold = 0; M.tgt = null; };
   let speechUntil = 0;
   const readMs = (t) => cl(2300 + t.length * 92 + (t.match(/[.!?…]/g) || []).length * 220, 2300, 11000);   // reading time: ~11 characters a second plus a beat per sentence (it used to be fast enough that people could not follow)
   const TYPE = { shout: .8, angry: .82, think: 1.15, sleepy: 1.5, sly: 1.1 };                               // how fast each kind of bubble is typed
@@ -244,7 +252,7 @@ export function initMascot(S, audio, api) {
   async function say(text, kind, g, hold, urgent) {
     const gap = speechUntil - performance.now(); if (gap > 0 && !urgent) await wait(gap, g);          // never talk over a bubble someone is still reading
     show(text, kind); if (B) B.typeUntil = performance.now() + text.length * 90 + 500; M.gside = Math.random() < .5 ? 0 : 1; if (!urgent) await wait(260, g);     // a small breath before the first word
-    if (text === '…') { tt.innerHTML = '<span class="dd"><i></i><i></i><i></i></span>'; gg.textContent = ''; const h = Math.max(hold ?? 0, 1300); speechUntil = performance.now() + h + 400; await wait(h, g); hide(); return; }
+    if (text === '…') { tt.innerHTML = '<span class="dd"><i></i><i></i><i></i></span>'; gg.textContent = ''; if (B) fit(); const h = Math.max(hold ?? 0, 1300); speechUntil = performance.now() + h + 400; await wait(h, g); hide(); return; }
     for (let i = 1; i <= text.length; i++) { tt.textContent = text.slice(0, i); gg.textContent = text.slice(i); [M.ot, M.wt] = visemeOf(text[i - 1].toLowerCase()); await wait(pace(text[i - 1], kind), g); }
     M.ot = .05; const h = Math.max(hold ?? 0, readMs(text)); speechUntil = performance.now() + h + 1000; await wait(h, g); hide();
   }
@@ -259,7 +267,7 @@ export function initMascot(S, audio, api) {
     if (reduce || document.querySelectorAll('.mn').length > 9) return;
     const e = Object.assign(document.createElement('span'), { className: 'mn', textContent: pick(['♪', '♫', '♪', '♬']) });
     const m = E.mc.getBoundingClientRect(), r = m.width > 4 ? m : E.hr.getBoundingClientRect();
-    e.style.cssText = `left:${r.left + r.width / 2 + R(-12, 12)}px;top:${r.top - 4}px;color:${pick(['#d9b47a', '#ffe08a', '#ffb3c1', '#b8e6ff'])};--dx:${R(-30, 30)}px;--r:${R(-28, 28)}deg`;
+    e.style.cssText = `left:${r.left + r.width / 2 + R(-12, 12)}px;top:${r.top - 4}px;color:${pick(['#d9b47a', '#e8c98f', '#f1e6cf', '#c8995f'])};--dx:${R(-30, 30)}px;--r:${R(-28, 28)}deg`;
     document.body.append(e); e.onanimationend = () => e.remove();
   };
   const hearts = () => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mn mh', textContent: '♥' }), r = btn.getBoundingClientRect(); e.style.cssText = `left:${r.left + R(r.width * .2, r.width * .8)}px;top:${r.top + 4}px;--dx:${R(-18, 18)}px;--r:${R(-20, 20)}deg`; document.body.append(e); e.onanimationend = () => e.remove(); };
@@ -365,10 +373,9 @@ export function initMascot(S, audio, api) {
   const ringOn = (r) => { ringAt = performance.now(); Object.assign(ring.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' }); ring.hidden = false; };
   const hop = (x, y, g, ms = 650, ah) => mover((res, rej) => { if (M.jp) M.jp.rej('x'); M.mode = 'jump'; M.jp = { x0: M.x, y0: M.y, x1: x, y1: y, t: 0, pre: reduce ? 0 : .07, ms: reduce ? 60 : ms, res, rej, g, h: ah ?? Math.min(150, 58 + Math.hypot(x - M.x, y - M.y) * .14) }; });
   const until = async (f, g) => { while (!f()) await wait(120, g); };
-  const chip = Object.assign(document.createElement('div'), { className: 'mchip', hidden: true }); document.body.append(chip);
-  const hideChip = () => { chip.hidden = true; chipExp = 0; chipPinned = false; chip.classList.remove('docked'); chip.style.transform = ''; };
-  const placeChip = () => { if (chip.hidden || chipPinned) return; const p = bestSpot(chip.offsetWidth, chip.offsetHeight, 10); chipP = { x: M.x, y: M.y }; chip.style.transform = `translate(${p.x}px,${p.y}px)`; };
-  const setChip = (text, btns, ms = 0) => { chip.hidden = false; chip.textContent = ''; const s = document.createElement('span'); s.textContent = text; chip.append(s); btns.forEach(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = (e) => { e.stopPropagation(); f(); }; chip.append(b); }); chipExp = ms ? performance.now() + ms : 0; placeChip(); };
+  const hideChip = () => { ghost(chip); chip.hidden = true; chipExp = 0; chipPinned = false; chip.classList.remove('docked'); chip.style.transform = ''; };
+  const placeChip = () => { if (chip.hidden || chipPinned) return; const w = chip.offsetWidth, h = chip.offsetHeight, p = bestSpot(w, h, 10, B && boxOf(B.x, B.y, B.w, B.h)); chipBox = boxOf(p.x, p.y, w, h); chipP = { x: M.x, y: M.y }; chip.style.transform = `translate(${p.x}px,${p.y}px)`; };
+  const setChip = (text, btns, ms = 0) => { const fresh = chip.hidden; if (fresh) chip.classList.add('still'); chip.hidden = false; chip.textContent = ''; const s = document.createElement('span'); s.textContent = text; chip.append(s); btns.forEach(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = (e) => { e.stopPropagation(); f(); }; chip.append(b); }); chipExp = ms ? performance.now() + ms : 0; placeChip(); if (fresh) { void chip.offsetWidth; chip.classList.remove('still'); } };
   // One-time reset: existing browsers receive the fresh visitor prompt on their next load.
   // Player settings (volume and playback preference) are deliberately preserved.
   try {
@@ -566,7 +573,7 @@ export function initMascot(S, audio, api) {
   let nameSkipped = readStored('session', NAME_SKIP) === '1';
   let doodleSeenEver = readStored('local', DOODLE_KEY) === '1';
   let doodleVisited = readStored('session', DOODLE_VISIT) === '1', doodleRolls = 0;
-  const hideNamePanel = () => { namePanel.hidden = true; namePanel.style.transform = ''; };
+  const hideNamePanel = () => { ghost(namePanel); namePanel.hidden = true; namePanel.style.transform = ''; };
   const placeNamePanel = () => { if (namePanel.hidden) return; const p = bestSpot(namePanel.offsetWidth, namePanel.offsetHeight, 16); namePanel.style.transform = `translate(${p.x}px,${p.y}px)`; };
   const openNamePanel = () => { nameInput.value = visitorName || ''; nameInput.setCustomValidity(''); namePanel.hidden = false; requestAnimationFrame(placeNamePanel); };
   on(namePanel, 'submit', (e) => {
@@ -1688,5 +1695,5 @@ export function initMascot(S, audio, api) {
   measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
   M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
   if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
-  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); bub.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
+  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
