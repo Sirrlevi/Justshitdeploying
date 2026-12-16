@@ -103,10 +103,16 @@ a{color:inherit}
     inset 0 calc(-3 * var(--k)) 0 rgba(0,0,0,.42),inset calc(-2 * var(--k)) 0 0 rgba(0,0,0,.26),inset 0 0 calc(44 * var(--k)) rgba(0,0,0,.3);
 }
 .engrave{
-  z-index:2;left:calc(68 * var(--k));top:calc(806 * var(--k));margin:0;
-  font-family:"Engrave","Lora",sans-serif;font-weight:300;font-size:calc(29.5 * var(--k));line-height:1;letter-spacing:.16em;
-  color:#24160d;text-shadow:0 calc(1 * var(--k)) 0 rgba(255,222,190,.26);
+  z-index:2;left:calc(60 * var(--k));top:calc(800 * var(--k));margin:0;padding:calc(6 * var(--k)) calc(8 * var(--k));
+  font-family:"Engrave","Lora",sans-serif;font-weight:300;font-size:calc(34 * var(--k));line-height:1;letter-spacing:.16em;white-space:nowrap;
+  /* brass inlay: lit from above, with a hairline shadow under the letters */
+  background:linear-gradient(180deg,#f3dca8 0%,#cfa05c 52%,#8d6230 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 calc(1 * var(--k)) 0 rgba(0,0,0,.65)) drop-shadow(0 calc(-.8 * var(--k)) 0 rgba(255,232,190,.22));
+  cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
 }
+.engrave{transition:transform .12s ease}.engrave.pressed{transform:translateY(calc(1.5 * var(--k)))}
+.engrave::after{content:"";position:absolute;inset:-12px -14px}      /* a fingertip-sized target around the small brass letters */
+.engrave:focus-visible{outline:1px solid rgba(243,220,168,.75);outline-offset:calc(2 * var(--k));border-radius:calc(4 * var(--k))}
 
 /* platter */
 .well{
@@ -471,7 +477,7 @@ a{color:inherit}
 .mtl-spot{z-index:44;width:150px;height:64px;margin:-32px 0 0 -75px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,226,158,.5) 0%,rgba(255,206,124,.22) 36%,rgba(255,196,110,.06) 56%,transparent 72%)}
 .mtl-spot.lit{opacity:1;animation:mtlIgnite .5s linear both}
 @keyframes mtlIgnite{0%{opacity:0}14%{opacity:1}26%{opacity:.2}40%{opacity:1}52%{opacity:.55}68%,100%{opacity:1}}
-.engrave.torch-lit{color:#ffdfae;text-shadow:0 0 2px rgba(255,246,214,1),0 0 7px rgba(255,214,140,.95),0 0 16px rgba(255,186,96,.7),0 0 30px rgba(255,160,70,.4);transition:color .3s ease,text-shadow .3s ease}
+.engrave.torch-lit{background:linear-gradient(180deg,#fffbe9 0%,#ffe6a6 48%,#e7ae60 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 1.5px rgba(255,250,226,1)) drop-shadow(0 0 5px rgba(255,214,140,.95)) drop-shadow(0 0 13px rgba(255,186,96,.85)) drop-shadow(0 0 28px rgba(255,160,70,.6));transition:filter .3s ease}
 
 /* Static v3: lifted record, ? badge, mood bubbles, tap-to-dismiss */
 .mdisc{position:fixed;left:0;top:0;z-index:39;pointer-events:none;border-radius:50%;will-change:transform;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
@@ -489,6 +495,11 @@ a{color:inherit}
 .mdust{position:fixed;z-index:37;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,250,235,.8);pointer-events:none;animation:mdust .55s ease-out forwards}
 @keyframes mdust{to{transform:translate(var(--dx),var(--dy)) scale(.25);opacity:0}}
 @media (prefers-reduced-motion:reduce){.mdust{display:none}}
+.mvein{position:fixed;left:0;top:0;z-index:41;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;pointer-events:none;filter:drop-shadow(0 1.5px 1.5px rgba(60,10,5,.5));will-change:transform,opacity}
+.mvein svg{display:block;width:100%;height:100%}
+.mstm{position:fixed;z-index:39;width:var(--sz,14px);height:var(--sz,14px);margin:calc(var(--sz,14px) / -2) 0 0 calc(var(--sz,14px) / -2);border-radius:50%;background:radial-gradient(circle at 38% 34%,rgba(255,255,255,.92),rgba(236,228,216,.55) 60%,rgba(236,228,216,0));pointer-events:none;animation:mstm 1.15s ease-out forwards}
+@keyframes mstm{0%{opacity:0;transform:scale(.4)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.9)}}
+@media (prefers-reduced-motion:reduce){.mstm{display:none}}
 
 /* ───────── Static v2: sleeping z's ───────── */
 .mz{position:fixed;z-index:40;pointer-events:none;font:italic 700 16px/1 Lora,Georgia,serif;color:#d8cdb4;text-shadow:0 1px 5px rgba(0,0,0,.7);opacity:0;animation:mz 3.2s ease-out forwards}

@@ -26,12 +26,16 @@ const LINES = {
   toss: ['ta-da!', 'pizza style!', 'nailed it. (almost)'],
   back: ['perfect fit!', 'back where you belong.', 'good as new. better.'],
   prod: ['it’s heavier than it looks.', 'typo? no. perfect.', 'boop. the words wobble.', 'these letters are ticklish.'],
-  proud: ['tour complete. i’m kind of a big deal.', 'five stars. i’d rate myself five stars.', 'you’re welcome. now go play.'],
+  proud: ['there. music. you’re welcome.', 'and that’s how it’s done. enjoy.', 'tada. now sit back and listen. 🎶'],
   effort: ['nngh…', 'hnnnngh!', 'c’mon c’mon c’mon…', 'it’s stuck… no wait, it’s not.', 'heavy! who made this?', 'just. a. little. more…', 'push! push! push!'],
   purr: ['mmm… right there.', 'ahhh. okay that’s nice.', 'purr purr (i’m not a cat).', 'more. more. don’t stop.', 'you’re hired. forever. 💛', 'my favourite human 💛'],
   hurt: ['OW!', 'ouch! that hurt!', 'hey!! not so hard!', 'my head!!', 'bonk. rude.'],
   rage: ['#@$%&!! WHO DID THAT?!', 'I’LL BREAK THIS WHOLE %$#@ DECK!', 'ARGH!! *!@#$%^&*', 'you %@#$! you stupid &*$#!', 'GRRRR. @#$%!!', 'I. AM. NOT. A. DRUM!! $#@%'],
   calm: ['…okay. i’m calm. i’m calm.', 'sorry. i lost it. that was a lot.', 'deep breath. in… out… phew.', 'we don’t speak of that. 🙈'],
+  reliefHover: ['…you’re just hovering there. okay. okay, i’m calm.', 'hovering at me?? …weirdly calming. fine.', 'i can feel you looking. deep breath. phew.'],
+  reliefPet: ['mmm. okay. okay. that helps.', '…fine. i’m calm. keep doing that.', 'ahh. soft hands. i forgive everything.'],
+  reliefShake: ['okay okay okay!! i’m calm!! put me down!!', 'you shook the angry right out of me.', 'all calm. all calm. a bit dizzy, but calm.'],
+  sting: ['hey. i’m TRYING to stay calm.', 'ow. don’t. i’m meditating.', 'one more and i’ll… no. no. calm. calm.', 'rude. but i’m the bigger bot.'],
   annoyed: ['OI! i was VIBING, you %$#@!', 'who stopped it?! @#$%!!', 'rude. RUDE. $%@#!!', 'my song! my stage! you #$%@!'],
   annoyedSkip: ['OI! who changed my song?! @#$%!!', 'i was VIBING to that, you %$#@!', 'skip?! SKIP?! %@#$!!', 'rude! that was MY track! $%@#!'],
   smugSkip: ['fine. but this is MY song now.', 'hmph. ask me before skipping next time.', 'okay okay. i’ll sing this one. don’t touch.', 'skip it again and see what happens. 😤'],
@@ -146,7 +150,10 @@ export function initMascot(S, audio, api) {
   paint.setAttribute('aria-hidden', 'true');
   const chip = Object.assign(document.createElement('div'), { className: 'mchip', hidden: true });
   let chipBox = null; const boxOf = (l, t, w, h) => ({ l: l - 6, t: t - 6, r: l + w + 6, b: t + h + 6 });   // the speech card and the prompt keep clear of each other
-  document.body.append(paint, ring, bub, btn, spot, rig, namePanel, nameDoodle, chip);
+  // anger sign above the head: grows as he gets angrier (so a snap is never a surprise), pulses during an outburst, gone once he is calm
+  const vein = Object.assign(document.createElement('span'), { className: 'mvein', innerHTML: '<svg viewBox="0 0 24 24"><defs><linearGradient id="mvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a78"/><stop offset="1" stop-color="#d42a14"/></linearGradient></defs><path d="M3 3Q11 4 11 11Q4 11 3 3ZM21 3Q13 4 13 11Q20 11 21 3ZM3 21Q11 20 11 13Q4 13 3 21ZM21 21Q13 20 13 13Q20 13 21 21Z" fill="url(#mvg)" stroke="#7a1d12" stroke-width=".9" stroke-linejoin="round"/></svg>' });
+  vein.setAttribute('aria-hidden', 'true');
+  document.body.append(paint, ring, bub, btn, vein, spot, rig, namePanel, nameDoodle, chip);
   btn.classList.add('on');
   btn.style.transform = `translate3d(${Math.max(8, innerWidth / 2 - 36)}px,${Math.max(64, innerHeight * .16)}px,0)`;
   const q = (c) => btn.querySelector('.' + c), E = Object.fromEntries('bd sh sh0 bhalo bel fl fr an bu el er mo mo2 al al2 hl ar ar2 hr mc bi fg mnst brs bl br tg'.split(' ').map((c) => [c, q(c)]));
@@ -253,8 +260,8 @@ export function initMascot(S, audio, api) {
   const readMs = (t) => cl(2300 + t.length * 92 + (t.match(/[.!?…]/g) || []).length * 220, 2300, 11000);   // reading time: ~11 characters a second plus a beat per sentence (it used to be fast enough that people could not follow)
   const TYPE = { shout: .8, angry: .82, think: 1.15, sleepy: 1.5, sly: 1.1 };                               // how fast each kind of bubble is typed
   const pace = (c, kind) => (/[.!?]/.test(c) ? 420 : c === '…' ? 520 : /[,;:]/.test(c) ? 240 : c === ' ' ? 80 : 64 + R(0, 22)) * (TYPE[kind] || 1);   // ~14 characters a second, real pauses at punctuation
-  async function say(text, kind, g, hold, urgent) {
-    const brisk = tourOn;   // the tour keeps moving: quicker typing, and the line stays up while the next thing happens
+  async function say(text, kind, g, hold, urgent, quick) {
+    const brisk = tourOn || !!quick;   // the tour (and a rage outburst) keeps moving: quicker typing, and the line stays up while the next thing happens
     const gap = speechUntil - performance.now(); if (gap > 0 && !urgent) await wait(gap, g);          // never talk over a bubble someone is still reading
     show(text, kind); if (B) B.typeUntil = performance.now() + text.length * (brisk ? 36 : 90) + (brisk ? 200 : 500); M.gside = Math.random() < .5 ? 0 : 1; if (!urgent) await wait(brisk ? 80 : 260, g);     // a small breath before the first word
     if (text === '…') { tt.innerHTML = '<span class="dd"><i></i><i></i><i></i></span>'; gg.textContent = ''; if (B) fit(); const h = Math.max(hold ?? 0, 1300); speechUntil = performance.now() + h + 400; await wait(h, g); hide(); return; }
@@ -610,9 +617,10 @@ export function initMascot(S, audio, api) {
   const offer = () => {
     if (gs.s !== 'new' || gs.asked >= 3) return;                         // answered once (yes or no) = never asked again; ignored 3 times = stop nagging
     gs = { s: 'new', asked: gs.asked + 1 }; gset(gs);
-    setChip('new here? want a quick tour?', [['yes!', () => { gs = { s: 'accepted', asked: gs.asked }; gset(gs); hideChip(); queue.push({ k: 'tour' }); interrupt(); }], ['no thanks', () => { gs = { s: 'declined', asked: gs.asked }; gset(gs); hideChip(); queue.push({ k: 'later' }); interrupt(); }]], 16000);
+    setChip('want me to put a record on?', [['yes!', () => { gs = { s: 'accepted', asked: gs.asked }; gset(gs); hideChip(); queue.push({ k: 'tour' }); interrupt(); }], ['no thanks', () => { gs = { s: 'declined', asked: gs.asked }; gset(gs); hideChip(); queue.push({ k: 'later' }); interrupt(); }]], 16000);
   };
-  let reaskDone = false, songSince = 0, skipHandled = false, restDue = performance.now() + 55000, nextDoodleAt = performance.now() + 22000, fingAt = 0, ringAt = 0, lastTick = performance.now(), wLast = 'walk', wSince = performance.now(), raging = false, op = false, singSince = 0, lastTapAt = 0, annoy = 0, purrAt = 0, heartAt = 0, lastF = -1;
+  let reaskDone = false, songSince = 0, skipHandled = false, restDue = performance.now() + 55000, nextDoodleAt = performance.now() + 22000, fingAt = 0, ringAt = 0, lastTick = performance.now(), wLast = 'walk', wSince = performance.now(), raging = false, op = false, singSince = 0, lastTapAt = 0, annoy = 0, annoyAt = 0, purrAt = 0, heartAt = 0, lastF = -1;
+  let calmUntil = 0, rageEnd = 0, hoverT = 0, hvAt = 0, steamAt = 0, rageStart = 0, ptrType = '';      // anger: one outburst, then a cool-down in which nothing can start another
   const ease = (p) => p * p * (3 - 2 * p), lerp = (a, b, p) => a + (b - a) * p;
   function hands2(a, b) {                       // both hands onto two screen points (stretchy cartoon arms)
     const u = size / 140, hs = [a, b].map((p) => [50 + ((p.x - M.x) / u) * M.face, 118 + (p.y - M.y) / u]).sort((p, q) => p[0] - q[0]), A2 = ([sx, sy], px) => [(Math.atan2(sy - 68, sx - px) * 180) / Math.PI, Math.hypot(sx - px, sy - 68)];
@@ -663,8 +671,11 @@ export function initMascot(S, audio, api) {
     }
     return best.p;
   }
-  async function torchEaster(g) {
-    const giveUp = () => { torchTries++; torchBackoff = performance.now() + 60000; return false; };   // never retry in a hot loop
+  const IG_URL = 'https://www.instagram.com/oh.neeraj/';
+  const creditChip = () => setChip('that’s neeraj. he made all this.', [['instagram ↗', () => { hideChip(); window.open(IG_URL, '_blank', 'noopener'); }], ['close', hideChip]], 15000);
+  const engraveEl = $('.engrave');
+  async function torchEaster(g, byTap) {      // byTap: the visitor tapped the brass name themselves
+    const giveUp = () => { if (!byTap) { torchTries++; torchBackoff = performance.now() + 60000; } return false; };   // never retry in a hot loop
     const engraving = $('.engrave');
     if (!engraving || torchInProgress) return giveUp();
     const range = document.createRange(); range.selectNodeContents(engraving);
@@ -674,7 +685,7 @@ export function initMascot(S, audio, api) {
     const stand = standNear(target, textRect) || nearTo(target.x, target.y, 0);
     if (!stand) return giveUp();
 
-    const lines = [visitorName ? `${visitorName}, look here.` : 'psst… look here.', 'wait… see this?', 'i found something.'];
+    const lines = byTap ? ['you found it! hold on…', visitorName ? `${visitorName}, you found the secret. watch this.` : 'you found the secret. watch this.', 'oh, you spotted it. let me light it up.'] : [visitorName ? `${visitorName}, look here.` : 'psst… look here.', 'wait… see this?', 'i found something.'];
     const guard = (ms) => { clearTimeout(torchGuard); torchGuard = window.setTimeout(() => { if (torchInProgress) interrupt(); }, ms); };
     let completed = false;
     torchInProgress = true; torchTries++; torchStartedAt = performance.now(); torchBackoff = torchStartedAt + 60000;
@@ -683,10 +694,9 @@ export function initMascot(S, audio, api) {
       mood('curious', 2); M.tgt = target;
       guard(12000);                                   // walking limit
       await goTo(stand, g, true);
-      guard(14000);                                   // the show is ~9s; if anything stalls, it is cut off cleanly
-
       M.face = target.x >= M.x ? 1 : -1; M.tgt = target; mood('curious', 2);
-      await say(pick(lines), 'say', g, 200);
+      await say(pick(lines), 'say', g, 200, false, true);      // quick: the line stays up while he points, instead of holding the show back
+      guard(14000);                                   // the show is ~9s; if anything stalls, it is cut off cleanly
 
       // 1) point at the name with a bare hand
       reach(target.x, target.y, 62);
@@ -955,26 +965,43 @@ export function initMascot(S, audio, api) {
     await goTo(s, g, true); M.face = cx >= M.x ? 1 : -1; await say(L('ride'), 'say', g, 700);
     await hop(cx + Math.cos(th) * r, cy + Math.sin(th) * r + BH * .5, g, 650); M.dc = mkDisc(cx, cy, R0, th, r); M.mode = 'disc'; await until(() => M.mode !== 'disc', g);
   }
-  async function tantrum(g) {      // monster mode: swears (censored), slams the switch, yanks the lever, shakes the record, then calms down
-    raging = true; pr = true; const was = playing;
+  /* ── anger: one outburst (~9 s of monster), then fully calm and a cool-down in which taps can sting but never start another ── */
+  const RAGE_MS = [7600, 9400], COOL_MS = 26000;
+  const dropQueued = (...ks) => { for (let i = queue.length - 1; i >= 0; i--) if (ks.includes(queue[i].k)) queue.splice(i, 1); };      // (fast taps used to stack several outbursts, one right after the other)
+  function steam(n = 1) {      // a puff from each side of the head while he cools down
+    if (reduce) return; const r = btn.getBoundingClientRect();
+    for (let i = 0; i < n; i++) { const e = Object.assign(document.createElement('span'), { className: 'mstm' }), sd = i % 2 ? 1 : -1; e.style.cssText = `left:${r.left + r.width * (.5 + sd * .3)}px;top:${r.top + r.height * .3}px;--dx:${(sd * R(6, 24)).toFixed(1)}px;--dy:${R(-58, -32).toFixed(1)}px;--sz:${R(11, 19).toFixed(1)}px`; document.body.append(e); e.onanimationend = () => e.remove(); }
+  }
+  function calmDown(how) {      // hovering, petting or shaking him: the anger is gone at once, and stays gone for a while
+    const was = raging; M.mad = 0; annoy = 0; hoverT = 0; calmUntil = Math.max(calmUntil, performance.now() + COOL_MS); dropQueued('tantrum', 'annoyed');
+    if (!was) return; queue.unshift({ k: 'calmed', how }); interrupt(true);      // the outburst stops where it is; he settles down in run()
+  }
+  async function tantrum(g) {      // monster mode: swears (censored), slams the switch, yanks the lever, shakes the record: about nine seconds, then calm
+    if (performance.now() < calmUntil) return;
+    dropQueued('tantrum'); annoy = 0; hoverT = 0; raging = true; pr = true; const was = playing; rageStart = performance.now(); rageEnd = rageStart + R(RAGE_MS[0], RAGE_MS[1]); const left = () => rageEnd - performance.now();
     try {
-      M.mad = 1.6; M.sq = 1; await say(L('rage'), 'angry', g, 1300);
+      M.mad = 1.6; M.sq = 1; await say(L('rage'), 'angry', g, 500, true, true);
       const pw = $('#power'), lv = $('#lever');
-      if (pw) for (let i = 0, n = 3 + ((R(0, 3)) | 0); i < n; i++) await operate(pw, g, { rage: true, done: () => api.setMotor(!S.motor) });
-      if (lv) for (let i = 0; i < 2; i++) await operate(lv, g, { rage: true, track: $('#leverBody'), done: () => api.lever() });
-      if (!S.motor && S.arm.mode === 'parked') await inspect(g, true);
-      await say(L('rage'), 'angry', g, 1000);
-    } finally { raging = false; pr = false; if (was) { if (!S.motor || S.arm.mode !== 'down') api.autoCue(); } else { if (S.arm.mode === 'down') api.park(); if (S.motor) api.setMotor(false); } M.mad = Math.min(M.mad, .7); }
-    await say(L('calm'), 'say', g, 1800);
+      if (pw) for (let i = 0, n = 2 + ((R(0, 2)) | 0); i < n && left() > 1800; i++) await operate(pw, g, { rage: true, done: () => api.setMotor(!S.motor) });
+      if (lv && left() > 2400) await operate(lv, g, { rage: true, track: $('#leverBody'), done: () => api.lever() });
+      if (!S.motor && S.arm.mode === 'parked' && left() > 5200) await inspect(g, true);
+      if (left() > 1400) await say(L('rage'), 'angry', g, 400, true, true);
+    } finally {
+      raging = false; pr = false; if (was) { if (!S.motor || S.arm.mode !== 'down') api.autoCue(); else if (S.arm.cueRaised) api.lever(); } else { if (S.arm.mode === 'down') api.park(); if (S.motor) api.setMotor(false); }
+      M.mad = 0; hoverT = 0; calmUntil = Math.max(calmUntil, performance.now() + COOL_MS); dropQueued('tantrum');      // fully calm, and no new outburst for a while
+    }
+    M.sq = .6; mood('bliss', 2.4); arms([-60, 26], [-60, 26]); steam(4);
+    await say(L('calm'), 'say', g, 1300);
   }
   async function annoyed(g, skip) {      // the visitor stopped / skipped the song while it was vibing: swears, flips them off, (puts the song back on itself)
-    annoy++; pr = true; M.mad = Math.max(M.mad, .9);
+    const n0 = performance.now(), cool = n0 < calmUntil; if (n0 - annoyAt > 90000) annoy = 0; annoyAt = n0;
+    annoy++; pr = true; M.mad = Math.max(M.mad, cool ? .35 : .9);
     try {
       M.face = 1; M.fing = 1; fingAt = performance.now(); mood('angry', 3); arms(null, [-78, 36]); await say(L(skip ? 'annoyedSkip' : 'annoyed'), 'angry', g, 1700); M.fing = 0;
       if (!skip) { const pw = $('#power'); if (pw) await operate(pw, g, { rage: true, done: () => api.autoCue() }); }
       M.face = 1; M.fing = 1; fingAt = performance.now(); arms(null, [-78, 36]); await say(L(skip ? 'smugSkip' : 'smug'), 'sly', g, 1500); M.fing = 0; M.dance = 1; await wait(1800, g);
     } finally { pr = false; M.fing = 0; M.dance = 0; }
-    if (annoy >= 3) { annoy = 0; queue.push({ k: 'tantrum' }); }
+    if (annoy >= 3) { annoy = 0; if (performance.now() >= calmUntil && !queue.some((a) => a.k === 'tantrum')) queue.push({ k: 'tantrum' }); }
   }
   function physics(dt) {
     const rs = rects(), py = M.y; M.vy += 1900 * dt; M.x += M.vx * dt; M.y += M.vy * dt; M.rot += M.vr * dt; M.vr *= Math.pow(.25, dt); let land = 0;
@@ -1026,7 +1053,13 @@ export function initMascot(S, audio, api) {
   function modeStep(dt, t, k) {
     discFrame(dt); const md = M.mode, now = performance.now(); M.air = 0;
     M.wide += ((md === 'held' || md === 'fall' || M.struggle || M.mad > 1 ? 1 : 0) - M.wide) * k; M.sq = Math.max(0, M.sq - dt * 3.2); M.dizzy = Math.max(0, M.dizzy - dt); if (md !== 'disc') { M.struggle = 0; M.run = 0; }
-    M.mon += ((raging ? 1 : 0) - M.mon) * Math.min(1, dt * 4); if (!raging) M.mad = Math.max(0, M.mad - dt * (M.petting ? .45 : .08)); M.pet = M.petting ? Math.min(1, M.pet + dt * .6) : Math.max(0, M.pet - dt * .2);
+    M.mon += ((raging ? 1 : 0) - M.mon) * Math.min(1, dt * (raging ? 4 : 1.8)); M.pet = M.petting ? Math.min(1, M.pet + dt * .6) : Math.max(0, M.pet - dt * .2);
+    if (!raging && M.mon > .12 && !reduce && now > steamAt) { steamAt = now + 130; steam(1); }      // cooling down: puffs of steam
+    // a mouse resting over him, or a hand stroking him, calms him (hovering also lets plain anger drain away faster)
+    const angry = raging || M.mad > .3, hov = angry && ptrType === 'mouse' && mx >= 0 && !drag && (() => { const r = btn.getBoundingClientRect(); return mx > r.left - 6 && mx < r.right + 6 && my > r.top - 6 && my < r.bottom + 6; })();
+    const rdt = hvAt ? Math.min(.25, (now - hvAt) / 1000) : 0; hvAt = now;      // real seconds (the frame step is capped, so on a slow phone it would run slow)
+    hoverT = angry && (hov || M.petting) && (!raging || now - rageStart > 2500) ? hoverT + rdt * (M.petting ? 1.6 : 1) : Math.max(0, hoverT - rdt * 2);      // (he gets a few seconds of fit first: the cursor that just tapped him is still on him)
+    if (raging) { if (hoverT > 1.1) calmDown(M.petting ? 'pet' : 'hover'); } else M.mad = Math.max(0, M.mad - dt * (M.petting ? .45 : hov && now - lastTapAt > 2200 ? .7 : .16));      // a cursor resting on him drains anger faster, but not while it is still poking him
     if (M.petting) { M.glad = 1; if (now > purrAt) { purrAt = now + 3200; blurt(L('purr'), 'say', 1800); } if (now > heartAt) { heartAt = now + 700; hearts(); } }
     if (md === 'walk' || md === 'jump') { const rt = M.sway ? Math.sin(t * 5) * 10 : M.dizzy ? Math.sin(t * 7) * 9 : M.petting ? 7 * M.face : M.eff ? -M.face * 6 * M.eff + Math.sin(t * 18) * 2.5 : raging ? Math.sin(t * 22) * 4 : M.sleep ? 7 * M.face + Math.sin(t * 1.2) * 2 : M.nod ? 5 + Math.sin(t * 2.6) * 6 : M.tilt ? M.tilt : M.dance === 2 ? Math.sin(t * 4.5) * 14 : M.dance === 4 ? Math.sin(t * 13) * 10 : M.dance === 5 ? Math.sin(t * 3) * 9 : M.dance === 6 ? Math.sin(t * 9) * 3 : M.dance === 7 ? (Math.floor(t * 3.2) % 2 ? 6 : -6) : M.dance === 8 ? Math.sin(t * 7) * 6 : M.dance === 9 ? Math.sin(t * 14) * 7 : M.dance === 10 ? Math.sin(t * 5) * 9 : Math.sin(t * .7) * 1.2 + M.lookS * 2.6; M.rot += (rt + M.lean - M.rot) * k * 2; }
     if (M.eff) { M.ot = .2; M.wt = .12; M.glad = Math.max(M.glad, .5 * M.eff); }
@@ -1068,15 +1101,15 @@ export function initMascot(S, audio, api) {
     const rc = rec.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, s = nearTo(cx, cy, rc.width + 40); if (!s) return;
     curious = true; const bh0 = BH, Dh = size * .95;
     try {
-      await goTo(s, g, true); M.face = cx >= M.x ? 1 : -1; M.tgt = { x: cx, y: cy }; reach(cx, cy, 60); await say(rage ? L('rage') : L('curious'), rage ? 'angry' : 'say', g, 800);
+      await goTo(s, g, true); M.face = cx >= M.x ? 1 : -1; M.tgt = { x: cx, y: cy }; reach(cx, cy, 60); await say(rage ? L('rage') : L('curious'), rage ? 'angry' : 'say', g, 800, rage, rage);
       const el = Object.assign(document.createElement('div'), { className: 'mdisc' }); el.style.cssText = `width:${rc.width}px;height:${rc.width}px;--k:${rc.width / 704}px`;
       const c2 = rec.cloneNode(true); c2.removeAttribute('id'); c2.style.cssText = 'left:0;top:0;transform:none;visibility:visible'; el.append(c2); document.body.append(el);
       Object.assign(D, { el, W: rc.width, x: cx, y: cy, s: 1, a: ((S.spin % TAU) * 180) / Math.PI, spin: 700, lift: 0, hold: false }); rec.style.visibility = 'hidden'; if (sheen) sheen.style.visibility = 'hidden';
       await flyTo(() => ({ x: M.x, y: M.y - bh0 - Dh * .38, s: Dh / rc.width }), rage ? 450 : 900, g);
-      D.hold = true; BH = bh0 + Dh * .9; D.spin = 40; M.tgt = null; M.sway = 1; await say('whoa. it’s heavy… and so shiny.', 'say', g, 900);
-      D.spin = rage ? 1500 : 420; await say(rage ? L('rage') : L('spin'), rage ? 'angry' : 'say', g, 1100); M.glad = 1;
+      D.hold = true; BH = bh0 + Dh * .9; D.spin = 40; M.tgt = null; M.sway = 1; if (!rage) await say('whoa. it’s heavy… and so shiny.', 'say', g, 900);
+      D.spin = rage ? 1500 : 420; await say(rage ? L('rage') : L('spin'), rage ? 'angry' : 'say', g, 1100, rage, rage); M.glad = 1;
       for (let i = 0; i <= 30; i++) { D.lift = Math.sin((i / 30) * Math.PI) * 80; D.spin = 900; await wait(30, g); } D.lift = 0; D.spin = 60;
-      await say(L('toss'), 'say', g, 900); D.hold = false; BH = bh0; M.sway = 0; arms([-70, 28], [-70, 28]);
+      await say(L('toss'), 'say', g, 900, rage, rage); D.hold = false; BH = bh0; M.sway = 0; arms([-70, 28], [-70, 28]);
       D.spin = 500; await flyTo(() => ({ x: cx, y: cy, s: 1 }), 950, g);
     } finally { D.hold = false; D.spin = 0; if (D.el) { D.el.remove(); D.el = null; } rec.style.visibility = ''; if (sheen) sheen.style.visibility = ''; BH = bh0; M.tgt = null; M.sway = 0; curious = false; }   // always puts the real record back
     if (!rage) { M.dance = 1; await say(L('back'), 'say', g, 1500); }
@@ -1100,7 +1133,7 @@ export function initMascot(S, audio, api) {
   }
   on(bub.querySelector('.mtx'), 'click', () => { if (writingDoodle) hide(); else if (!tourOn && !curious) interrupt(); });   // tap a bubble to dismiss it
   async function antic(g) {
-    const k = pick(reduce ? ['look', 'chat', 'yawn', 'stretch'] : ['look', 'look', 'chat', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud', 'rage']);
+    const k = pick(reduce ? ['look', 'chat', 'yawn', 'stretch'] : ['look', 'look', 'chat', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud']);
     if (k === 'look') { mood('curious', 2.6); M.tgt = { x: R(0, innerWidth), y: R(0, innerHeight) }; await wait(R(1400, 2600), g); M.tgt = null; }
     else if (k === 'stretch') { mood('happy', 1.8); arms([-70, 30], [-110, 30]); await wait(1300, g); arms(...REST); }
     else if (k === 'yawn') { mood('sleepy', 2.4); M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; }
@@ -1113,7 +1146,6 @@ export function initMascot(S, audio, api) {
     else if (k === 'shiver') { mood('sad', 2); M.shake = 1.4; blurt('brr. cold desk.', 'think', 1600); await wait(1600, g); }
     else if (k === 'tilt') { mood('curious', 2.4); M.tilt = pick([-12, 12]); await wait(2000, g); M.tilt = 0; }
     else if (k === 'proud') { mood('smug', 2.6); arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); }
-    else if (k === 'rage') { btn.classList.add('mad'); mood('angry', 1.6); await say(L('angry'), 'angry', g, 900); btn.classList.remove('mad'); }
     else await say(L('sing'), 'think', g, 900);
     await wait(R(2200, 4600), g);
   }
@@ -1144,13 +1176,15 @@ export function initMascot(S, audio, api) {
     if (a.k === 'inspect') return inspect(g);
     if (a.k === 'shove') return shove(g);
     if (a.k === 'tantrum') return tantrum(g);
+    if (a.k === 'torch') { if (await torchEaster(g, true)) creditChip(); else await say('hmm. i can’t get to it from here.', 'say', g, 1200); return; }
+    if (a.k === 'calmed') { M.sq = .55; mood('bliss', 2.2); arms([-60, 26], [-60, 26]); steam(4); await say(L(a.how === 'pet' ? 'reliefPet' : 'reliefHover'), 'say', g, 900); return; }
     if (a.k === 'annoyed') return annoyed(g, a.skip);
     if (a.k === 'later') { mood('happy', 1.5); return say(visitorName ? `okay, ${visitorName}. i’m here if you need me.` : 'okay! i’m here if you need me.', 'say', g, 1000); }
     if (a.k === 'tap') {
       const n = tapN++; M.sit = 0;
       if (!a.hard && speechUntil - performance.now() > 900) { M.glad = 1; M.sq = .45; arms([-60, 28], [-60, 28]); mood('surprised', .5); await wait(500, g); return; }     // mid-sentence: a little jump, no new bubble
       M.glad = 1;
-      if (a.hard) { M.sq = .7; mood('sad', 1.4); arms([-60, 28], [-60, 28]); await say(L('hurt'), 'shout', g, 1000, true); }
+      if (a.hard) { M.sq = .7; mood(a.cool ? 'smug' : 'sad', 1.4); arms([-60, 28], [-60, 28]); await say(L(a.cool ? 'sting' : 'hurt'), a.cool ? 'sly' : 'shout', g, 1000, true); }
       else if (n % 4 === 1 && !playing && !reduce) { M.micT = 1; M.hold = 1; mood('happy', 2); arms(null, [138, 30]); notes(); await say(L('mic'), 'think', g, 1400); M.hold = 0; M.micT = 0; }
       else { if (n % 3 === 0 && !reduce) M.sp = 1; mood('happy', 1.6); arms([-60, 28], [-60, 28]); await say(addressVisitor(L('tap')), 'say', g); }
     } else if (a.k === 'track') { if (playing && !reduce) { arms([-70, 28], [-70, 28]); M.sp = 1; } mood('excited', 2); await say(addressVisitor(L('track', a.title)), 'say', g, 1200); }
@@ -1184,7 +1218,7 @@ export function initMascot(S, audio, api) {
     if (!torchVisited && !torchInProgress && torchTries < 3 && now > torchBackoff && now - born > 22000 && quiet > 9000 && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep) {
       torchRolls++;
       if ((!torchSeenEver && torchRolls >= 4) || Math.random() < (torchSeenEver ? .045 : .16)) {
-        if (await torchEaster(g)) return;             // if it could not run, carry on with normal life instead of retrying
+        if (await torchEaster(g)) { creditChip(); return; }             // if it could not run, carry on with normal life instead of retrying
       }
     }
     if (visitorName && now > nextDoodleAt && now - born > 20000 && (playing || quiet > 2500) && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep && !chalkAim && !torchAim && namePanel.hidden) {
@@ -1252,24 +1286,20 @@ export function initMascot(S, audio, api) {
     if (M.sleep) f.cover = .97; f.low = cl(f.low + M.glad * .4, 0, .85); return f;
   }
 
-  const STEPS = [
-    { sel: '#power', text: 'this is the power switch. watch me flip it!', mk: () => ({ done: () => api.setMotor(true) }) },
-    { sel: '#arm', ring: false, when: () => S.arm.mode !== 'down', text: 'now the needle. i’ll carry the tonearm onto the record.', mk: () => { const th0 = api.theta(), th1 = api.thetaFor(S.rec.index, S.rec.pos); return { pt: armPt, follow: true, minT: 1800, start: () => api.armStart(), progress: (p) => api.armMove(lerp(th0, th1, ease(p))), done: () => api.armDrop(), abort: () => api.armDrop() }; } },
-    { sel: '#lever', when: () => S.arm.mode === 'down', text: 'this little lever lifts the needle…', mk: () => ({ track: $('#leverBody'), done: () => api.lever() }) },
-    { sel: '#lever', when: () => S.arm.cueRaised, text: '…and sets it back down.', mk: () => ({ track: $('#leverBody'), quick: true, done: () => api.lever() }) },
-    { sel: '#volume', text: 'turn this knob for volume. like so…', mk: () => { const v0 = S.volume; return { progress: (p) => botVol(p < .5 ? lerp(v0, .2, ease(p * 2)) : lerp(.2, v0, ease(p * 2 - 1))), done: () => volBack(), abort: () => volBack() }; } },
-    { sel: '.seek__knob', text: 'drag this knob to jump around the song.', mk: () => ({ avoid: '.seek__bar', done: () => api.cueTo(S.rec.index, (S.span[S.rec.index] || 60) * .55) }) },
-    { sel: () => { const d = $$('.dot'); return d[S.rec.index === d.length - 1 ? 0 : d.length - 1]; }, text: 'and tap a dot to pick another song.', mk: () => ({ quick: true, done: () => api.skipTo(S.rec.index === S.tracks.length - 1 ? 0 : S.tracks.length - 1) }) },
+  const STEPS = [      // "want me to put a record on?": the power switch, then the needle. That is the whole show (about ten seconds).
+    { sel: '#power', when: () => !S.motor, text: 'first, the power switch.', mk: () => ({ done: () => api.setMotor(true) }) },
+    { sel: '#arm', ring: false, when: () => S.arm.mode !== 'down', text: 'now the needle. i’ll carry it onto the record.', mk: () => { const th0 = api.theta(), th1 = api.thetaFor(S.rec.index, S.rec.pos); return { pt: armPt, follow: true, minT: 1800, start: () => api.armStart(), progress: (p) => api.armMove(lerp(th0, th1, ease(p))), done: () => api.armDrop(), abort: () => api.armDrop() }; } },
   ];
   async function tour(g) {
-    tourOn = true; tourStop = false; chipPinned = true; chip.classList.add('docked'); chip.style.transform = 'none'; setChip('tour on', [['stop', () => { tourStop = true; interrupt(); }]]);
+    tourOn = true; tourStop = false; chipPinned = true; chip.classList.add('docked'); chip.style.transform = 'none'; setChip('putting a record on', [['stop', () => { tourStop = true; interrupt(); }]]);
     try {
-      M.face = 1; arms(null, [-62, 30]); mood('happy', 3); await say(visitorName ? `okay, ${visitorName}. follow me. i’ll show you everything.` : 'okay! follow me. i’ll show you everything.', 'say', g, 800);
+      M.face = 1; arms(null, [-62, 30]); mood('happy', 3); await say(visitorName ? `okay, ${visitorName}. watch this.` : 'okay! watch this.', 'say', g, 800);
+      let did = false;
       for (const st of STEPS) {
         if (st.when && !st.when()) continue; const el = typeof st.sel === 'function' ? st.sel() : $(st.sel); if (!el) continue;
-        if (st.ring !== false) ringOn(el.getBoundingClientRect()); const ok = await operate(el, g, { ...st.mk(), say: st.text }); ring.hidden = true; arms(...REST); if (!ok) await wait(150, g);
+        if (st.ring !== false) ringOn(el.getBoundingClientRect()); const ok = await operate(el, g, { ...st.mk(), say: st.text }); ring.hidden = true; arms(...REST); if (ok) did = true; else await wait(150, g);
       }
-      mood('happy', 3); M.dance = 1; await say(L('proud'), 'say', g, 2000); await wait(1400, g);
+      mood('happy', 3); M.dance = 1; await say(did ? L('proud') : 'oh, it’s already playing. good taste.', 'say', g, 2000); await wait(1400, g);
     } finally { tourOn = false; M.sway = 0; M.dance = 0; ring.hidden = true; hideChip(); volBack(); }
   }
 
@@ -1623,6 +1653,7 @@ export function initMascot(S, audio, api) {
     const jx = (M.eff ? Math.sin(t * 55) * 1.4 * M.eff : raging ? Math.sin(t * 40) * 2 : 0) + (M.shake > 0 ? Math.sin(t * 50) * 1.3 : 0), mk = Math.round(Math.min(1.5, M.mad) * 20), key = mk * 100 + Math.round(M.mon * 10) * 10 + Math.round(M.pet * 5);
     if (key !== lastF) { lastF = key; const v = mk / 20; btn.style.filter = v > .02 || M.mon > .3 ? `${pet ? '' : `hue-rotate(${-24 * v}deg) saturate(${1 + 1.5 * v}) brightness(${1 + .1 * v})`}${M.mon > .3 ? ' drop-shadow(0 0 12px rgba(255,70,40,.85))' : ''}`.trim() : ''; btn.style.setProperty('--bl', (.35 + .5 * M.pet + .25 * Math.min(1, M.mad)).toFixed(2)); E.mnst.setAttribute('opacity', M.mon.toFixed(2)); }
     const big = 1 + .28 * M.mon; btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${(1 + M.sq * .18) * big},${(1 - M.sq * .28) * big})`;
+    { const vm = raging ? 1 : cl((M.mad - .3) / .6, 0, 1), vs = (.55 + .6 * vm) * (reduce || !raging ? 1 : 1 + .14 * Math.sin(t * 15)); vein.style.opacity = vm > .03 ? Math.min(1, vm * 1.6).toFixed(2) : '0'; if (vm > .03) vein.style.transform = `translate3d(${M.x + size * (.3 + .06 * M.mon)}px,${M.y - .943 * size + size * (.2 - .04 * M.mon)}px,0)scale(${vs.toFixed(3)})rotate(${(raging ? Math.sin(t * 11) * 6 : 0).toFixed(1)}deg)`; }       // the anger sign above the head
     if (B && Math.hypot(B.px - M.x, B.py - M.y) > 8) place();
     pet?.draw({
       dt, size, x: M.x, y: M.y, face: M.face, spin: M.sp, roll: M.rot + flipA + headBeat, sx: sc * pop, sy: sc * pop * (1 + (walk ? Math.sin(M.ph * 2) * .03 : breath)), bob,
@@ -1640,9 +1671,9 @@ export function initMascot(S, audio, api) {
   /* ── wiring ── */
   const wake = (quiet, soft) => { if (!M.sleep) return; M.sleep = 0; hide(); if (soft) mood('sleepy', 2.4); else { mood('surprised', 1.4); M.sq = .6; } M.nod = 0; if (!quiet) queue.unshift({ k: 'wake', soft: !!soft }); interrupt(); };   // touching it wakes it at once, face included
   const activity = () => { idleAt = performance.now(); wake(); };
-  const grab = () => { wake(true); interrupt(true); M.go = null; M.jp = null; M.dc = null; M.grip = null; M.mode = 'held'; M.micT = 0; M.peak = 0; M.petting = 0; btn.classList.add('held'); setTimeout(() => { if (M.mode === 'held') { show(L('scared'), 'shout'); tt.textContent = B.text; gg.textContent = ''; speechUntil = performance.now() + 2600; } }, 90); };
+  const grab = () => { const angry = raging || M.mad > .35; wake(true); interrupt(true); if (angry) { M.mad = Math.min(M.mad, .5); calmUntil = Math.max(calmUntil, performance.now() + 12000); dropQueued('tantrum'); if (drag) drag.angry = true; } M.go = null; M.jp = null; M.dc = null; M.grip = null; M.mode = 'held'; M.micT = 0; M.peak = 0; M.petting = 0; btn.classList.add('held'); setTimeout(() => { if (M.mode === 'held') { show(L('scared'), 'shout'); tt.textContent = B.text; gg.textContent = ''; speechUntil = performance.now() + 2600; } }, 90); };
   let pt = 0;
-  on(btn, 'pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, pet: false, hist: [], shake: 0 }; activity(); clearTimeout(pt); pt = setTimeout(() => { if (drag && !drag.moved && !tourOn && !writingDoodle) { drag.pet = true; M.petting = 1; } }, 520); });   // hold still = gentle petting
+  on(btn, 'pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); ptrType = e.pointerType; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, pet: false, hist: [], shake: 0 }; activity(); clearTimeout(pt); pt = setTimeout(() => { if (drag && !drag.moved && !tourOn && !writingDoodle) { drag.pet = true; M.petting = 1; } }, 520); });   // hold still = gentle petting
   on(btn, 'pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return; const now = performance.now(), d = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
     if (!drag.moved) {
@@ -1655,6 +1686,7 @@ export function initMascot(S, audio, api) {
       const dtm = Math.max(8, now - (drag.lt || now - 16)), vx = ((e.clientX - (drag.lx ?? e.clientX)) / dtm) * 1000, vy = ((e.clientY - (drag.ly ?? e.clientY)) / dtm) * 1000;
       if (drag.lvx !== undefined && vx * drag.lvx + vy * drag.lvy < 0 && Math.hypot(vx, vy) > 450) drag.shake++;          // direction keeps flipping fast = being shaken
       drag.lvx = vx; drag.lvy = vy; drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
+      if (drag.angry && drag.shake >= 3) { drag.shake = 0; drag.angry = false; calmDown('shake'); M.dizzy = 2.5; const ln = L('reliefShake'); show(ln, 'shout'); tt.textContent = ln; gg.textContent = ''; speechUntil = performance.now() + 2400; }      // shaken out of it
       if (drag.shake >= 6) { drag.shake = 0; M.dizzy = 3.5; blurt(pick(['stop shaking!! i’m dizzy…', 'ohhh the room is spinning', 'not the shaking! not the shaking!']), 'shout', 1800); }
     }
   });
@@ -1663,7 +1695,12 @@ export function initMascot(S, audio, api) {
     if (!d.moved) {
       if (writingDoodle) { M.sq = .4; return; }   // busy signing: just a little boing
       const eg = !cancel && !d.pet && !tourOn && !raging && !reduce ? bodyTap(e) : ''; if (eg === 'hold') return; if (eg) { queue.push({ k: 'egg', n: eg }); interrupt(); return; }       // antenna bulb x3 / tummy button x2
-      if (!cancel && !d.pet && !tourOn && !raging) { const now = performance.now(), gap = now - lastTapAt, hard = gap < 750; lastTapAt = now; M.mad = Math.min(1.7, M.mad + (hard ? .3 : gap < 1800 ? .14 : .05)); queue.push(M.mad >= 1 ? { k: 'tantrum' } : { k: 'tap', hard }); interrupt(); }   // rapid taps hurt; too many and it snaps
+      if (!cancel && !d.pet && !tourOn && !raging) {      // rapid taps hurt; too many and it snaps (once: afterwards taps only sting until he has cooled down for a while)
+        const now = performance.now(), gap = now - lastTapAt, hard = gap < 750, cool = now < calmUntil; lastTapAt = now;
+        if (cool) { M.mad = Math.min(.45, M.mad + (hard ? .1 : .03)); queue.push({ k: 'tap', hard, cool }); }
+        else { M.mad = Math.min(1.7, M.mad + (hard ? .3 : gap < 1800 ? .14 : .05)); if (M.mad < 1) queue.push({ k: 'tap', hard }); else if (!queue.some((q) => q.k === 'tantrum')) queue.push({ k: 'tantrum' }); }
+        interrupt();
+      }
       return;
     }
     const h = d.hist; let vx = 0, vy = 0; if (h.length > 1) { const a = h[0], b = h[h.length - 1], dt = (b[0] - a[0]) / 1000 || 1; vx = (b[1] - a[1]) / dt; vy = (b[2] - a[2]) / dt; }
@@ -1677,10 +1714,17 @@ export function initMascot(S, audio, api) {
   let jx = 0, jy = 0, jt = 0, jd = 0;
   on(window, 'pointermove', (e) => {
     const now = performance.now();
-    if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; lastMouseAt = now; tickle(e); } else touchPt = { x: e.clientX, y: e.clientY, why: 'touch', t: now };
+    ptrType = e.pointerType; if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; lastMouseAt = now; tickle(e); } else touchPt = { x: e.clientX, y: e.clientY, why: 'touch', t: now };
     idleAt = now;
     if (M.sleep) { if (now - jt > 700) jd = 0; jt = now; jd += Math.hypot(e.clientX - jx, e.clientY - jy); if (jd > 220) { jd = 0; wake(false, true); } }     // a sleeping bot ignores a twitch of the mouse, not a real wave
     jx = e.clientX; jy = e.clientY;
+  });
+  on(document.documentElement, 'mouseleave', () => { mx = -1; });      // a cursor that left the window is not hovering any more
+  on(document, 'click', (e) => {      // the brass name is a button: tap it and he shows it off with the torch
+    if (!e.target.closest?.('.engrave')) return;
+    engraveEl?.classList.add('pressed'); setTimeout(() => engraveEl?.classList.remove('pressed'), 220);
+    if (torchInProgress || tourOn || writingDoodle || pr || raging || op || curious || !welcomed || queue.some((q) => q.k === 'torch')) return;      // busy with something else: the tap just presses the brass
+    queue.push({ k: 'torch' }); interrupt();
   });
   on(window, 'keydown', () => { activity(); if (curious) interrupt(); }); on(window, 'scroll', activity, { passive: true });
   let rt = 0; on(window, 'resize', () => { clearTimeout(rt); rt = setTimeout(() => { measure(); if (M.mode === 'walk' && !op && !raging && !curious && !writingDoodle && (hit(M.x, M.y, rects()) || !inV(M.x, M.y))) { const s = spots(rects()); if (s.length) { const p = pick(s); M.x = p.x; M.y = p.y; interrupt(); } } }, 160); });
@@ -1706,6 +1750,6 @@ export function initMascot(S, audio, api) {
 
   measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
   M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
-  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
-  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
+  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
+  return () => { chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); vein.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
