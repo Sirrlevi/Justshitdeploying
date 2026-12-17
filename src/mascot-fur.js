@@ -172,7 +172,7 @@ function vertexArray(gl, data, index, usage = gl.STATIC_DRAW) {
 }
 
 const RINGS = 18, SIDES = 16;
-const TUBES = ['earL', 'earR', 'tail', 'armL', 'armR', 'antenna', 'hornL', 'hornR', 'finger', 'mic'];
+const TUBES = ['earL', 'earR', 'tail', 'armL', 'armR', 'antenna', 'hornL', 'hornR', 'finger', 'mic', 'legL', 'legR'];
 
 function buildGPU(gl) {
   const prog = { fur: program(gl, FUR_VS, FUR_FS), strand: program(gl, STRAND_VS, STRAND_FS), solid: program(gl, MESH_VS, SOLID_FS), eye: program(gl, MESH_VS, EYE_FS), sprite: program(gl, SPRITE_VS, SPRITE_FS) };
@@ -264,7 +264,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     /* pacing: half rate while it is only breathing and blinking, and a lighter coat on a device that can't keep up */
     S.slow = p.dt > .028 ? S.slow + p.dt : Math.max(0, S.slow - p.dt * 2);
     if (S.slow > 2.5 && S.quality > .55) { S.quality -= .15; S.slow = 0; }
-    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.mon > .03 || p.mic > .03 || Math.hypot(p.x - S.px, p.y - S.py) > .5;
+    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.mon > .03 || p.mic > .03 || p.kick || Math.hypot(p.x - S.px, p.y - S.py) > .5;
     S.skip = !busy && !S.skip && S.px !== null;
     if (S.skip) { S.owed = p.dt || 0; return; }
     const dt = clamp((p.dt || .016) + S.owed, .001, .05), ease = (rate) => 1 - Math.exp(-dt * rate); S.owed = 0;
@@ -358,13 +358,23 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       return { m: G.tube[key], paw: basis(r, up, f, at), end: at, up, palm: smooth(-.15, .55, up[1]), z: end[2] };
     });
 
-    /* ── feet ── */
+    /* ── feet, and the leg that carries one when it is flung out for a kick ── */
     S.sole += ((p.sit ? 1 : 0) - S.sole) * ease(8);
+    const legs = [];
     const feet = [p.footL, p.footR].map(([cx, cy, ry], i) => {
-      const a = S.yaw * .75 + spin, x = cx - 50, z = 15 + S.sole * 6, X = x * Math.cos(a) + z * Math.sin(a), Z = -x * Math.sin(a) + z * Math.cos(a);
-      const toe = p.walking ? clamp((cy - 113) / 4, -1, 1) * .35 : 0;
-      return { m: chain(Mt(X, 66 - cy + 1, Z), My(a + (i ? .12 : -.12)), Mx(-1.12 * S.sole + toe), Ms(1, clamp(ry / 6.5, .7, 1.1), 1)), z: Z };
+      const side = i ? 1 : -1, ext = p.kick ? smooth(9, 17, Math.hypot(cx - (i ? 65 : 35), cy - 113)) : 0;       // how far this foot has left its place on the floor
+      const a = (S.yaw * .75 + spin) * (1 - ext), x = cx - 50, z = 15 + S.sole * 6 * (1 - ext), X = x * Math.cos(a) + z * Math.sin(a), Z = -x * Math.sin(a) + z * Math.cos(a);
+      const toe = p.walking ? clamp((cy - 113) / 4, -1, 1) * .35 : 0, at = [X, 66 - cy + 1, Z], a2 = a + (i ? .12 : -.12);
+      if (ext < .02) return { m: chain(Mt(...at), My(a2), Mx(-1.12 * S.sole + toe), Ms(1, clamp(ry / 6.5, .7, 1.1), 1)), z: Z };
+      const hip = xf(body, [side * 15, -38, 5]), d = norm(sub(at, hip)), hor = ext * smooth(.3, .75, Math.abs(d[0]) / (Math.abs(d[0]) + Math.abs(d[1]) + 1e-6));      // a sideways leg points the toe along itself; a stomp keeps the foot flat
+      const f = norm(add(mul([Math.sin(a2), 0, Math.cos(a2)], 1 - hor), mul(d, hor))), r = norm(cross([0, 1, 0], f)), u = cross(f, r);
+      legs.push({ key: i ? 'legR' : 'legL', hip, at, d, ext, i });
+      return { m: basis(r, u, f, at), z: Z };
     });
+    for (const L of legs) {
+      const knee = add(mul(add(L.hip, L.at), .5), [0, 5, 10]);
+      tubeUp(L.key, L.hip, knee, sub(L.at, mul(L.d, 5)), { front, seed: 410 + L.i * 31, w: (t) => lerp(11.4, 8.6, smooth(0, .85, t)) * smooth(0, .35, L.ext), fur: (t) => lerp(3.8, 2.6, t) });
+    }
 
     /* ── draw ── */
     gl.viewport(0, 0, px, px); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -384,6 +394,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       ...arms.map((a) => ({ m: a.m, part: 2, model: IDENT, z: a.z - 6 })),
       ...arms.map((a) => ({ m: M.paw, part: 3, model: a.paw, palm: a.palm, z: a.z })),
       ...feet.map((f) => ({ m: M.foot, part: 4, model: f.m, palm: S.sole, z: f.z })),
+      ...legs.map((L) => ({ m: G.tube[L.key], part: 2, model: IDENT, z: L.at[2] - 6 })),
     ];
     if (p.finger) {
       const a = arms[1], w = Math.sin(S.t * 22) * .09, tipAt = add(a.end, [Math.sin(w) * 24, Math.cos(w) * 24, 6]);
