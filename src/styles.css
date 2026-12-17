@@ -422,6 +422,30 @@ a{color:inherit}
 .mn{position:fixed;z-index:40;pointer-events:none;color:#d9b47a;font:700 18px/1 system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.6);animation:mnote 2.2s ease-out forwards}
 @keyframes mping{50%{transform:scale(1.05);opacity:.55}}
 @keyframes mnote{from{opacity:0;transform:scale(.6)}15%{opacity:1}to{opacity:0;transform:translate(var(--dx),-54px) rotate(var(--r))}}
+/* Smashing a speech card: the copy he picks up sits just behind him (z 39), still and without the card's own motion; shards are clipped copies of it. */
+.mbub.msmk{z-index:39;transition:none;transform-origin:0 0;will-change:transform;pointer-events:none}
+.mbub.msmk .mbi,.mbub.msmk.angry .mbi,.mbub.msmk.shout .mbi{animation:none!important}
+.mbub.msmk .mtx{pointer-events:none;cursor:default}
+.mbub.msmk.shard svg{filter:none}
+.mpow{position:fixed;z-index:43;width:140px;height:92px;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(var(--s,1));animation:mpow .85s cubic-bezier(.2,1.5,.4,1) forwards}
+.mpow svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 5px 8px rgba(0,0,0,.45))}
+.mpow polygon{fill:#e8c98f;stroke:#1d140e;stroke-width:3;stroke-linejoin:round}
+.mpow b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 800 25px/1 var(--serif);letter-spacing:.03em;text-transform:uppercase;color:#1d140e}
+.mflash{position:fixed;z-index:42;width:calc(var(--r,70px)*2);height:calc(var(--r,70px)*2);margin:calc(var(--r,70px)*-1) 0 0 calc(var(--r,70px)*-1);border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,246,222,.95) 0,rgba(232,201,143,.55) 34%,rgba(232,201,143,0) 70%);animation:mflash .34s ease-out forwards}
+.mcrack{position:fixed;z-index:38;width:220px;height:90px;margin:-70px 0 0 -110px;pointer-events:none;animation:mcrack 1.7s ease-out forwards}
+.mcrack svg{width:100%;height:100%;overflow:visible}
+.mcrack path{fill:none;stroke:#241810;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 0 rgba(255,236,200,.3))}
+@keyframes mpow{0%{opacity:0;scale:.2}22%{opacity:1;scale:1.18}38%{scale:.96}52%{scale:1.04}100%{opacity:0;scale:1.08}}
+@keyframes mflash{0%{opacity:1;scale:.3}100%{opacity:0;scale:1.25}}
+@keyframes mcrack{0%{opacity:0}8%{opacity:1}62%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.mpow,.mflash,.mcrack{display:none}}
+/* Confetti, sparkle stars and floor rings for his set-pieces and emotes */
+.mconf{position:fixed;left:0;top:0;z-index:44;pointer-events:none;border-radius:1.5px;will-change:transform}
+.mstar{position:fixed;z-index:43;width:15px;height:15px;margin:-7px 0 0 -7px;pointer-events:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:mstar .85s ease-out forwards}
+.mwave{position:fixed;z-index:38;width:calc(var(--r,90px)*2);height:calc(var(--r,90px)*.62);margin:calc(var(--r,90px)*-.31) 0 0 calc(var(--r,90px)*-1);border-radius:50%;border:2px solid rgba(232,201,143,.85);box-shadow:0 0 14px rgba(232,201,143,.35);pointer-events:none;opacity:0;animation:mwave .65s ease-out forwards}
+@keyframes mstar{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(var(--r))}}
+@keyframes mwave{0%{opacity:.9;transform:scale(.15)}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.mconf,.mstar,.mwave{display:none}}
 .mn.mh{color:#e8958a}
 @media (prefers-reduced-motion:reduce){.mring{animation:none}.mn{display:none}}
 
