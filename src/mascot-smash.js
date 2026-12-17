@@ -285,7 +285,7 @@ export function createSmash(h) {
   const need = (name, W, Lc) => ({ kick: W + Lc + 120, fly: W + 250, stomp: W + Lc + 60, slam: W + Lc + 40 })[name] || 0;
   const cardLen = (wide, W) => wide * cl(Math.min(.8, (W * 2 * 2.6) / wide), .5, .8);
   function choose(avoid = []) {
-    const W = h.dims().BW, room = Math.max(innerWidth - M.x, M.x), Lc = cardLen(h.cardW(), W), ok = MOVES.filter((m) => need(m, W, Lc) <= room && !avoid.includes(m));
+    const W = h.dims().BW, H = h.dims().BH, room = Math.max(innerWidth - M.x, M.x), Lc = cardLen(h.cardW(), W), ok = MOVES.filter((m) => need(m, W, Lc) <= room && !avoid.includes(m) && !(m === 'fly' && M.y < H * 1.15 + 64));      // (a flying kick also needs headroom)
     return pick(ok.length ? ok : MOVES.filter((m) => !need(m, W, Lc) && !avoid.includes(m)).concat(['punch']));
   }
 

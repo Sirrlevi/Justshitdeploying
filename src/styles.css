@@ -439,6 +439,13 @@ a{color:inherit}
 @keyframes mflash{0%{opacity:1;scale:.3}100%{opacity:0;scale:1.25}}
 @keyframes mcrack{0%{opacity:0}8%{opacity:1}62%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.mpow,.mflash,.mcrack{display:none}}
+/* Confetti, sparkle stars and floor rings for his set-pieces and emotes */
+.mconf{position:fixed;left:0;top:0;z-index:44;pointer-events:none;border-radius:1.5px;will-change:transform}
+.mstar{position:fixed;z-index:43;width:15px;height:15px;margin:-7px 0 0 -7px;pointer-events:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:mstar .85s ease-out forwards}
+.mwave{position:fixed;z-index:38;width:calc(var(--r,90px)*2);height:calc(var(--r,90px)*.62);margin:calc(var(--r,90px)*-.31) 0 0 calc(var(--r,90px)*-1);border-radius:50%;border:2px solid rgba(232,201,143,.85);box-shadow:0 0 14px rgba(232,201,143,.35);pointer-events:none;opacity:0;animation:mwave .65s ease-out forwards}
+@keyframes mstar{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(var(--r))}}
+@keyframes mwave{0%{opacity:.9;transform:scale(.15)}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.mconf,.mstar,.mwave{display:none}}
 .mn.mh{color:#e8958a}
 @media (prefers-reduced-motion:reduce){.mring{animation:none}.mn{display:none}}
 
