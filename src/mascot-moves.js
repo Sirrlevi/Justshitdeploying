@@ -10,6 +10,8 @@ const PV = [50, 84];                                                       // th
 const turned = (p, deg) => { const a = deg * D2R, x = p[0] - PV[0], y = p[1] - PV[1]; return [PV[0] + x * Math.cos(a) - y * Math.sin(a), PV[1] + x * Math.sin(a) + y * Math.cos(a)]; };
 export const SHOWS = ['cartwheel', 'slide', 'hero'];
 export const EMOTES = ['kiss', 'shrug', 'facepalm', 'mindblown', 'salute', 'victory'];
+export const RAGES = ['stomp', 'pound', 'jabs', 'clutch', 'whirl', 'dirtkick', 'jumpkick', 'hopmad'];      // what he does with his body when he loses it (the card smashing lives in mascot-smash.js)
+const EMBER = ['#ffb089', '#ff8a5c', '#ffd2a8'];
 
 export function createMoves(h) {
   const M = h.M, tw = new Set(), bits = new Set(); let stage = null, shk = null, running = 0;
@@ -29,11 +31,11 @@ export function createMoves(h) {
       bits.add({ el, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R(0, 360), vr: R(-520, 520), age: 0, life: R(1.6, 2.3), ph: R(0, 6.3) });
     }
   };
-  const stars = (x, y, n = 9, r = 80) => {
+  const stars = (x, y, n = 9, r = 80, cols = COLORS.slice(0, 3)) => {
     if (h.reduce) return;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + R(-.25, .25), d = r * R(.55, 1.1) * ku(), e = document.createElement('i'); e.className = 'mstar';
-      e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d).toFixed(0)}px;--s:${R(.7, 1.35).toFixed(2)};--r:${R(-90, 90).toFixed(0)}deg;background:${pick(COLORS.slice(0, 3))}`;
+      e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d).toFixed(0)}px;--s:${R(.7, 1.35).toFixed(2)};--r:${R(-90, 90).toFixed(0)}deg;background:${pick(cols)}`;
       document.body.append(e); e.onanimationend = () => e.remove();
     }
   };
@@ -105,6 +107,91 @@ export function createMoves(h) {
       h.feetRoot(null, null); h.arms([-35, 26], [-35, 26]); await tween(300, g, (e) => { M.pose = F * 20 * (1 - e); }, ez.out); M.pose = null; await h.wait(200, g);
     },
 
+    /* ── anger ── */
+    /* stamping from foot to foot, fists clenched, the floor rings every time */
+    async stomp(g) {
+      const n = 6 + ((Math.random() * 3) | 0), W = h.dims().BW; M.sit = 0; h.exact(true); h.mood('angry', 2.6);
+      for (let i = 0; i < n; i++) {
+        const sd = i % 2 ? 1 : -1, x = M.x + sd * W * .42, up = (y) => h.feetRoot(sd < 0 ? [35, y] : [35, 113], sd < 0 ? [65, 113] : [65, y]);
+        h.arms([sd > 0 ? 114 : 68, 28], [sd > 0 ? 68 : 114, 28]);
+        await tween(90, g, (e) => { up(lerp(113, 94, e)); M.pose = sd * 5 * e; }, ez.out);
+        await tween(62, g, (e) => { up(lerp(94, 113, e)); M.pose = sd * 5 * (1 - e); }, ez.in);
+        M.sq = .5 + i * .03; wave(x, M.y - 2, 58 + i * 7); dustAt(x, M.y, 2, 16); shake(1.8 + i * .45, 150); if (i % 3 === 2) h.steam(1);
+      }
+      h.feetRoot(null, null); M.pose = null; await h.wait(90, g);
+    },
+
+    /* a huge leap, then both fists into the floor: the whole page jumps */
+    async pound(g) {
+      const H = h.dims().BH, floor = M.y; M.sit = 0; h.exact(true); h.mood('angry', 3); h.arms([-118, 40], [-62, 40]); M.sq = .9; await h.wait(200, g);
+      const T = 700, hp = quiet(h.hop(M.x, floor, g, T, cl(M.y - H * 1.2, H * .6, H * 1.8)));      // (never higher than the top of the page)
+      await tween(T, g, (e, p) => { const k = ez.in(cl((p - .5) / .5, 0, 1)); h.arms([lerp(-118, 96, k), 42], [lerp(-62, 84, k), 42]); }, ez.lin);
+      await hp; M.sq = 1.1; shake(9, 320); wave(M.x, floor - 2, 130); wave(M.x, floor - 2, 190, 100); dustAt(M.x, floor, 10, 56); stars(M.x, floor - 10, 10, 90, EMBER); h.steam(2);
+      h.arms([100, 44], [80, 44]); await h.wait(520, g); h.arms([-40, 28], [-40, 28]); await h.wait(160, g);
+    },
+
+    /* swinging at nothing: jabs from the front fist, uppercuts from the back one */
+    async jabs(g) {
+      const W = h.dims().BW, H = h.dims().BH, F = facing(160), n = 7 + ((Math.random() * 3) | 0); M.face = F; M.sit = 0; h.exact(true); h.mood('angry', 2.6);
+      for (let i = 0; i < n; i++) {
+        const jab = i % 2 === 0; M.pose = F * (jab ? 8 : -6);
+        if (jab) h.arms([-62, 20], [-6 + R(-6, 6), 52]); else h.arms([-88 + R(-10, 6), 50], [-42, 20]);
+        await h.wait(70, g); stars(M.x + F * (W + 44), M.y - H * (jab ? .58 : .86), 5, 36, EMBER); shake(1.5, 90); M.sq = .35; await h.wait(85, g);
+      }
+      M.pose = null; await h.wait(100, g);
+    },
+
+    /* both hands on his head, shaking it, steam coming off him */
+    async clutch(g) {
+      M.sit = 0; h.exact(true); h.mood('angry', 3); h.arms([-72, 38], [-108, 38]); M.sq = .8; M.shake = 1.6; h.steam(3);
+      for (let i = 0; i < 6; i++) { M.tilt = i % 2 ? 9 : -9; if (i === 2 || i === 4) h.steam(2); await h.wait(190, g); }
+      M.tilt = 0; await h.wait(80, g);
+    },
+
+    /* a spinning dash across the floor with the arms out, dust flying */
+    async whirl(g) {
+      const F = facing(280), D = travel(F, R(160, 240)), T = R(900, 1100); M.face = F; M.sit = 0; h.exact(true); h.mood('angry', 2.6); h.arms([178, 46], [2, 46]); M.sp = 1;
+      const hp = quiet(h.hop(M.x + D, M.y, g, T, 14)); let dustT = 0;
+      await tween(T, g, () => { const now = performance.now(); if (M.sp < .25) M.sp = 1; if (now > dustT) { dustT = now + 60; h.dust({ x: M.x + R(-16, 16), y: M.y - 2 }); } }, ez.lin);
+      await hp; shake(3, 160); dustAt(M.x, M.y, 4, 30); h.steam(1); await h.wait(220, g);
+    },
+
+    /* two furious kicks at the floor in front of him, dirt flying */
+    async dirtkick(g) {
+      const W = h.dims().BW, F = M.face || 1, rest = F > 0 ? [65, 113] : [35, 113], back = [50 - F * 20, 107], out = [50 + F * 52, 101];
+      const set = (p) => h.feetRoot(F > 0 ? null : p, F > 0 ? p : null), at = (a, b, e) => [lerp(a[0], b[0], e), lerp(a[1], b[1], e)];
+      M.sit = 0; h.exact(true); h.mood('angry', 2.4); h.arms([-52, 26], [-34, 30]);
+      for (let i = 0; i < 2; i++) {
+        await tween(170, g, (e) => { M.pose = -F * 9 * e; set(at(rest, back, e)); }, ez.out);
+        await tween(95, g, (e) => { M.pose = F * (-9 + 24 * e); set(at(back, out, e)); }, ez.in);
+        M.sq = .45; dustAt(M.x + F * (W + 34), M.y, 6, 26); stars(M.x + F * (W + 40), M.y - 12, 6, 44, EMBER); shake(3, 160);
+        await tween(170, g, (e) => { M.pose = F * (15 - 15 * e); set(at(out, rest, e)); }, ez.io);
+      }
+      M.pose = null; set(null); await h.wait(100, g);
+    },
+
+    /* a flying kick, forward and up, body thrown back */
+    async jumpkick(g) {
+      const W = h.dims().BW, H = h.dims().BH, F = facing(300), D = travel(F, R(150, 210)); M.face = F; M.sit = 0; h.exact(true); h.mood('angry', 2.6); M.sq = .8; h.arms([-100, 34], [-22, 40]); await h.wait(150, g);
+      const T = 640, hp = quiet(h.hop(M.x + D, M.y, g, T, H * .9)), kick = F > 0 ? 1 : 0;
+      await tween(T, g, (e, p) => {
+        const k = ez.out(cl(p / .35, 0, 1)) * (1 - ez.in(cl((p - .8) / .2, 0, 1))), th = -F * 38 * k; M.pose = th;
+        const fr = [lerp(F > 0 ? 65 : 35, 50 + F * 54, k), lerp(113, 99, k)], tuck = [lerp(F > 0 ? 35 : 65, 50 - F * 4, k), lerp(113, 108, k)];
+        h.feetRoot(kick ? tuck : fr, kick ? fr : tuck);
+      }, ez.lin);
+      await hp; shake(4, 160); dustAt(M.x, M.y, 5, 34); M.pose = null; h.feetRoot(null, null); M.sq = .6; await h.wait(200, g);
+    },
+
+    /* stamping about on the spot: little furious hops, fists shaking */
+    async hopmad(g) {
+      M.sit = 0; h.exact(true); h.mood('angry', 2.6); const n = 3 + ((Math.random() * 2) | 0);
+      for (let i = 0; i < n; i++) {
+        h.arms([-100 + R(-8, 8), 36], [-80 + R(-8, 8), 36]); M.sq = .8; const hp = quiet(h.hop(M.x, M.y, g, 360, 32)); await h.wait(210, g);
+        h.arms([86, 30], [94, 30]); await hp; M.sq = .6; wave(M.x, M.y - 2, 66); dustAt(M.x, M.y, 3, 22); shake(2.5, 120); if (i === 1) h.steam(2);
+      }
+      await h.wait(80, g);
+    },
+
     /* ── one-shot emotes ── */
     async kiss(g) {
       h.mood('shy', 2.6); h.arms(null, [160, 31]); await h.wait(460, g);
@@ -126,7 +213,7 @@ export function createMoves(h) {
 
   async function run(name, g) {
     if (h.reduce || running || !MOVE[name]) return false;
-    const H = h.dims().BH; if (name === 'hero' && M.y < H * 2.3) name = 'slide'; if (name === 'cartwheel' && M.y < H * 1.6) name = 'slide';      // not enough headroom up here: keep to the floor
+    const H = h.dims().BH; if (name === 'hero' && M.y < H * 2.3) name = 'slide'; if (name === 'cartwheel' && M.y < H * 1.6) name = 'slide'; if (name === 'pound' && M.y < H * 1.9) name = 'stomp'; if (name === 'jumpkick' && M.y < H * 1.7) name = 'dirtkick';      // not enough headroom up here: keep to the floor
     running++; try { await MOVE[name](g); } finally { running--; reset(); }
     return true;
   }
