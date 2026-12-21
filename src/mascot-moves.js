@@ -9,7 +9,7 @@ const COLORS = ['#e8c98f', '#f1e6cf', '#d9b47a', '#e29aa0', '#8fb8a8', '#c9a0dc'
 const PV = [50, 84];                                                       // the body turns about this point of its own drawing
 const turned = (p, deg) => { const a = deg * D2R, x = p[0] - PV[0], y = p[1] - PV[1]; return [PV[0] + x * Math.cos(a) - y * Math.sin(a), PV[1] + x * Math.sin(a) + y * Math.cos(a)]; };
 export const SHOWS = ['cartwheel', 'slide', 'hero'];
-export const EMOTES = ['kiss', 'shrug', 'facepalm', 'mindblown', 'salute', 'victory'];
+export const EMOTES = ['kiss', 'shrug', 'facepalm', 'mindblown', 'salute', 'victory', 'hearthands', 'fingerguns', 'chefkiss', 'micdrop', 'namaste', 'flexpose'];
 export const RAGES = ['stomp', 'pound', 'jabs', 'clutch', 'whirl', 'dirtkick', 'jumpkick', 'hopmad'];      // what he does with his body when he loses it (the card smashing lives in mascot-smash.js)
 const EMBER = ['#ffb089', '#ff8a5c', '#ffd2a8'];
 
@@ -208,6 +208,51 @@ export function createMoves(h) {
       const H = h.dims().BH; h.mood('excited', 2.6); h.arms([-115, 32], [-65, 32]); if (!h.reduce) M.sp = 1;
       const hp = quiet(h.hop(M.x, M.y, g, 520, 100)); await h.wait(300, g); confetti(M.x, M.y - H * 1.1, 34); stars(M.x, M.y - H * 1.1, 8, 80); await hp;
       await h.hop(M.x, M.y, g, 460, 70); await h.wait(300, g);
+    },
+
+    /* ── exclusive emotes: anticipation, the pose, a held beat, then a settle ── */
+    /* both paws up into a heart over his head, swaying while hearts float off */
+    async hearthands(g) {
+      h.mood('shy', 3); M.sq = .55; h.arms([70, 26], [110, 26]); await h.wait(260, g);                       // crouches a little first
+      h.arms([-52, 44], [-128, 44]); M.sq = .3; h.hearts();
+      for (let i = 0; i < 3; i++) { M.tilt = i % 2 ? 7 : -7; h.hearts(); await h.wait(420, g); }
+      M.tilt = 0; h.arms([-115, 32], [-65, 32]); await h.wait(380, g);
+    },
+    /* finger guns: point, pew, recoil, point the other way — smug the whole time */
+    async fingerguns(g) {
+      const W = h.dims().BW, H = h.dims().BH, F = M.face || 1; h.mood('smug', 3); M.sq = .5; await h.wait(220, g);
+      for (let i = 0; i < 4; i++) {
+        const sd = i % 2 ? -F : F; M.pose = sd * 6;
+        if (sd > 0) h.arms([-40, 24], [-14, 46]); else h.arms([-166, 46], [-140, 24]);
+        await h.wait(240, g); M.sq = .42; stars(M.x + sd * (W + 40), M.y - H * .62, 4, 30); await h.wait(200, g);
+      }
+      M.pose = null; h.arms([-115, 32], [-65, 32]); await h.hop(M.x, M.y, g, 420, 56); await h.wait(260, g);
+    },
+    /* chef's kiss: paw to the mouth, then the kiss is thrown to the ceiling */
+    async chefkiss(g) {
+      const H = h.dims().BH; h.mood('bliss', 3); h.arms(null, [-128, 46]); M.tilt = -6; await h.wait(620, g);   // savouring it
+      h.arms(null, [-64, 48]); M.tilt = -13; M.sq = .45; stars(M.x + 26, M.y - H * 1.02, 7, 52); h.hearts(); await h.wait(760, g);
+      M.tilt = 0; h.arms([-115, 32], [-65, 32]); await h.wait(340, g);
+    },
+    /* mic drop: holds it high, lets go, steps back and just stands there */
+    async micdrop(g) {
+      const W = h.dims().BW, F = M.face || 1; h.mood('smug', 3.2); h.arms(null, [-84, 48]); M.tilt = -5; await h.wait(780, g);
+      h.arms(null, [-30, 40]); const dx = travel(-F, 44); await h.hop(M.x + dx, M.y, g, 460, 34);              // steps back from the drop
+      M.sq = .55; dustAt(M.x - dx + F * W * .7, M.y, 5, 22); wave(M.x - dx + F * W * .7, M.y - 2, 62); shake(2.4, 150);
+      h.arms([38, 34], [142, 34]); M.tilt = 0; await h.wait(1050, g);                                            // arms folded, unbothered
+    },
+    /* namaste: palms together, a slow bow, and back up with a smile */
+    async namaste(g) {
+      h.mood('happy', 3); h.arms([36, 38], [144, 38]); await h.wait(520, g);
+      await tween(650, g, (e) => { M.pose = 19 * e; M.sq = .34 * e; }, ez.io); await h.wait(780, g);            // bows and holds it
+      await tween(620, g, (e) => { M.pose = 19 * (1 - e); }, ez.io); M.pose = null; h.hearts(); await h.wait(420, g);
+    },
+    /* bodybuilder routine: front double-biceps, side pose, front again, confetti */
+    async flexpose(g) {
+      const H = h.dims().BH; h.mood('hyped', 3); M.sq = .7; await h.wait(240, g);
+      h.arms([-28, 26], [-152, 26]); await h.hop(M.x, M.y, g, 440, 64); stars(M.x, M.y - H * .95, 7, 66); await h.wait(620, g);
+      M.pose = 13; h.arms([-118, 40], [64, 34]); await h.wait(780, g);                                           // side pose
+      M.pose = null; h.arms([-28, 26], [-152, 26]); confetti(M.x, M.y - H * 1.05, 22, .8); await h.hop(M.x, M.y, g, 460, 72); await h.wait(420, g);
     },
   };
 
