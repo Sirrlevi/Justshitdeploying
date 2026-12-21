@@ -288,7 +288,7 @@ export function initMascot(S, audio, api) {
     document.body.append(e); e.onanimationend = () => e.remove();
   };
   const hearts = () => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mn mh', textContent: '♥' }), r = btn.getBoundingClientRect(); e.style.cssText = `left:${r.left + R(r.width * .2, r.width * .8)}px;top:${r.top + 4}px;--dx:${R(-18, 18)}px;--r:${R(-20, 20)}deg`; document.body.append(e); e.onanimationend = () => e.remove(); };
-  const DANCES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15], MIC_ARM = [104, 33];   // arm patterns live in danceArms(); MIC_ARM holds the mic up beside the mouth
+  const DANCES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], MIC_ARM = [104, 33];   // arm patterns live in danceArms(); MIC_ARM holds the mic up beside the mouth. 16 garba, 17 shuffle, 18 moonwalk glide, 19 salsa, 20 DJ scratch, 21 break freeze
   async function rest(g) {      // a proper breather: walks off, sits, pants, does something calm (no mic, no lip-sync), then bursts back at full energy
     restDue = performance.now() + R(55000, 85000);
     try {
@@ -1098,7 +1098,11 @@ export function initMascot(S, audio, api) {
     if (D.bal <= 0 || D.r >= D.R - 3) { const v = w * D.r * .85; M.vx = -Math.sin(D.th) * v + Math.cos(D.th) * (80 + 40 * load); M.vy = Math.cos(D.th) * v * .5 + Math.sin(D.th) * 80 - 300; M.vr = 420 * sg; M.mode = 'fall'; M.peak = 1500; M.dizzy = 3; M.dc = null; }   // flung off
   }
   const dabK = (p) => { const x = (p % TAU) / TAU; return cl(x / .22, 0, 1) * (1 - cl((x - .72) / .26, 0, 1)); }, dabSide = (p) => (Math.floor(p / TAU) % 2 ? 1 : -1);
-  const danceRoll = (d, p) => (d === 11 ? -Math.sin(p) * 11 : d === 12 ? dabSide(p) * 10 * dabK(p) : d === 13 ? Math.sin(p) * 6 : d === 14 ? Math.sin(p * .5) * 12 : d === 15 ? -3 : 0);       // the lean that goes with the newer dances
+  /* a smooth 0→1→0 envelope over one cycle: moves ease in, hold, and settle out instead of snapping between poses */
+  const env = (p, up = .22, down = .78) => { const x = (((p % TAU) + TAU) % TAU) / TAU; return ease(cl(x / up, 0, 1)) * (1 - ease(cl((x - down) / (1 - down), 0, 1))); };
+  const danceRoll = (d, p) => (d === 11 ? -Math.sin(p) * 11 : d === 12 ? dabSide(p) * 10 * dabK(p) : d === 13 ? Math.sin(p) * 6 : d === 14 ? Math.sin(p * .5) * 12 : d === 15 ? -3
+    : d === 16 ? Math.sin(p * .5) * 9 : d === 17 ? Math.sin(p * 2) * 5 : d === 18 ? -7 + Math.sin(p * .5) * 3 : d === 19 ? Math.sin(p) * 9
+    : d === 20 ? Math.sin(p) * 4 : d === 21 ? 17 * env(p * .5, .18, .72) + Math.sin(p * 3) * 1.6 * env(p * .5, .18, .72) : 0);       // the lean / weight-shift that goes with the newer dances
   const danceArms = (d, t) => {
     const s = Math.sin(t * 9), c = Math.cos(t * 9);
     switch (d) {
@@ -1117,9 +1121,34 @@ export function initMascot(S, audio, api) {
       case 13: { const up = Math.floor((t * 9) / TAU) % 2, w = Math.sin(t * 18) * 10; return up ? [[45, 17], [-80 - w, 40]] : [[-100 + w, 40], [135, 17]]; }     // bhangra: one hand high, the other on the hip, swapping every beat
       case 14: { const g = Math.sin(t * 27) * 7; return [[-125 + s * 22 + g, 46], [-55 + s * 22 - g, 46]]; }                          // naagin: both hands up and open, swaying and wriggling like a snake
       case 15: { const q = Math.floor((((t * 9) % TAU) / TAU) * 6); return [[-62, 52], [30 - q * 22, 40]]; }                          // sprinkler: one hand behind the head, the other jerks round in steps
+      case 16: { const p = t * 9, clap = Math.pow(Math.abs(Math.sin(p)), 3); return [[-118 + Math.sin(p) * 34, 38 - clap * 6], [-62 - Math.sin(p - .35) * 34, 38 - clap * 6]]; }   // garba: both arms circle overhead and meet in a clap, the far arm lagging a touch behind
+      case 17: { const p = t * 9, q = Math.sin(p * 2); return [[-72 + q * 46, 30 + Math.abs(Math.cos(p * 2)) * 6], [-108 - q * 46, 30 + Math.abs(Math.sin(p * 2)) * 6]]; }   // shuffle: quick heel-toe steps, arms counter-swing against the feet
+      case 18: { const p = t * 9, w = Math.sin(p * .5); return [[-128 + w * 16, 34], [-38 - w * 16, 30 + Math.sin(p * .5 - .6) * 5]]; }                                          // moonwalk glide: one arm high, one low, everything slow and smooth — no bounce
+      case 19: { const p = t * 9, sh = Math.sin(p * 4) * 5; return [[-122 + Math.sin(p) * 20 + sh, 34], [-58 - Math.sin(p - .3) * 20 - sh, 34]]; }                                // salsa: arms held in frame, shoulders shimmying over the basic step
+      case 20: { const p = t * 9, scr = Math.sin(p * 3) * 26, pump = Math.pow(Math.max(0, Math.sin(p)), 2); return [[42 + scr, 38], [-96 - pump * 34, 30 + pump * 8]]; }          // DJ: one hand scratches back and forth, the other fist-pumps on the beat
+      case 21: { const p = t * 9, k = env(p * .5, .18, .72); return [[lerp(-70, 74, k), lerp(30, 46, k)], [lerp(-110, -138, k), lerp(30, 42, k)]]; }                                  // break freeze: crouches in, plants one hand, throws the other up and holds it with a micro-wobble
       default: return [[-60, 26], [-60, 26]];
     }
   };
+  /* real footwork for the newer dances, in the drawing's own coordinates (rest: [35,113] / [65,113]).
+     A foot only leaves the floor while it is travelling; the planted foot stays put, which is what sells the weight. */
+  const danceFeet = (d, p) => {
+    const s = Math.sin(p), c = Math.cos(p);
+    switch (d) {
+      case 16: return [[35 + Math.max(0, s) * 17, 113 - Math.max(0, c) * 7], [65 - Math.max(0, -s) * 17, 113 - Math.max(0, -c) * 7]];        // garba cross-step: each foot crosses in front on its beat
+      case 17: { const q = Math.sin(p * 2); return [[35 + q * 11, 113 - Math.max(0, Math.cos(p * 2)) * 6], [65 - q * 11, 113 - Math.max(0, -Math.cos(p * 2)) * 6]]; }   // shuffle: heel-toe, feet scissoring twice a beat
+      case 18: { const a = ((p % TAU) + TAU) % TAU / TAU, b = (a + .5) % 1; return [[30 + a * 20, 113 - Math.sin(a * Math.PI) * 3], [50 + b * 20, 113 - Math.sin(b * Math.PI) * 3]]; }   // moonwalk: feet slide back flat, heel lifting as each one passes
+      case 19: return [[35 + s * 4, 113 - Math.max(0, c) * 8], [65 - s * 4, 113 - Math.max(0, -c) * 8]];                                          // salsa basic: step, together, step, together
+      case 20: return [[33, 113 - Math.max(0, s) * 4], [67, 113 - Math.max(0, -s) * 4]];                                                            // DJ: planted wide, tapping alternate heels
+      case 21: { const k = env(p * .5, .18, .72); return [[lerp(35, 16, k), lerp(113, 104, k)], [lerp(65, 84, k), lerp(113, 96, k)]]; }              // freeze: legs scissor wide and kick up as the hand plants
+      default: return null;
+    }
+  };
+  /* how much of the usual dance hop each step keeps: the glide and the freeze stay low, the shuffle springs */
+  const danceLift = (d) => (d === 18 ? .12 : d === 21 ? .25 : d === 17 ? 1.25 : d === 16 ? .8 : d === 19 ? .65 : 1);
+  /* landing squash on the beat (anticipation + follow-through), strongest where the step lands hardest */
+  const danceSquash = (d, p) => (d >= 16 ? Math.pow(Math.max(0, -Math.sin(p)), 3) * (d === 21 ? .34 : d === 18 ? .05 : .2) : 0);
+  let danceFeetOn = false;
   function modeStep(dt, t, k) {
     discFrame(dt); const md = M.mode, now = performance.now(); M.air = 0;
     M.wide += ((md === 'held' || md === 'fall' || M.struggle || M.mad > 1 ? 1 : 0) - M.wide) * k; M.sq = Math.max(0, M.sq - dt * 3.2); M.dizzy = Math.max(0, M.dizzy - dt); if (md !== 'disc') { M.struggle = 0; M.run = 0; }
@@ -1143,7 +1172,8 @@ export function initMascot(S, audio, api) {
       if (G.follow) { const q = Math.min(1, dt * 10); M.x += (G.x + G.ox - M.x) * q; M.y += (G.y + G.oy - M.y) * q; }
       const a0 = Math.atan2(M.y - BH * .5 - G.y, M.x - G.x) + G.spin, rr = G.r * .9; hands2({ x: G.x + Math.cos(a0 - .75) * rr, y: G.y + Math.sin(a0 - .75) * rr }, { x: G.x + Math.cos(a0 + .75) * rr, y: G.y + Math.sin(a0 + .75) * rr });
     }
-    else if (M.dance) { const f = danceArms(M.dance, M.dph / 9); if (micHeld()) arms(f[0], null); else arms(...f); }
+    else if (M.dance) { const f = danceArms(M.dance, M.dph / 9); if (micHeld()) arms(f[0], null); else arms(...f); const ft = danceFeet(M.dance, M.dph); if (ft) { M.ft = { l: ft[0], r: ft[1] }; danceFeetOn = true; } else if (danceFeetOn) { M.ft = null; danceFeetOn = false; } }
+    if (danceFeetOn && (!M.dance || md === 'held' || md === 'fall' || M.grip || M.jp)) { M.ft = null; danceFeetOn = false; }   // hand the feet back (set-pieces in mascot-moves.js drive them themselves)
     if (micHeld() && (md === 'walk' || md === 'jump') && !M.grip) { arms(null, MIC_ARM); if (!M.dance) arms([-58 + Math.sin(t * 4.2) * 36, 26], null); }     // mic hand stays up beside the mouth; the free hand pumps the beat
     // gestures: a timed pose on top of whatever else is going on, and hands that talk along with the speech bubble
     if (M.gs && (now > M.gs.until || M.grip || md === 'held' || md === 'disc' || raging)) M.gs = null;
@@ -1211,7 +1241,7 @@ export function initMascot(S, audio, api) {
     else if (k === 'yawn') { mood('sleepy', 2.4); M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; }
     else if (k === 'spin' && !reduce) { mood('happy', 1.6); M.sp = 1; await wait(1000, g); }
     else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); await say(L('chat'), 'say', g); }
-    else if (k === 'dance') { mood('happy', 3.4); M.dance = pick([1, 2, 3, 11, 12, 13, 14, 15]); await wait(3200, g); M.dance = 0; }
+    else if (k === 'dance') { mood('happy', 3.4); M.dance = pick([1, 2, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]); await wait(3200, g); M.dance = 0; }
     else if (k === 'emote') await moves.run(pick(EMOTES), g);
     else if (k === 'hiccup') { for (let i = 0; i < 2; i++) { M.sq = .55; await hop(M.x, M.y, g, 300, 14); blurt('hic!', 'say', 900); await wait(900, g); } }
     else if (k === 'sneeze') { mood('surprised', 1.2); arms([-70, 26], [-110, 26]); await wait(700, g); M.sq = .8; M.rot = 14; blurt('…ah… ACHOO!', 'shout', 1500); await wait(1500, g); }
@@ -1559,7 +1589,7 @@ export function initMascot(S, audio, api) {
   }
 
   /* ── rare easter eggs: secret dances, odd little routines, hidden hot-spots ── */
-  const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], WORDS = { static: 'konami', neeraj: 'boss', moon: 'moon', flip: 'flip', rock: 'guitar', boo: 'boo' };
+  const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], WORDS = { static: 'konami', neeraj: 'boss', moon: 'moon', flip: 'flip', rock: 'guitar', boo: 'boo', garba: 'garba', shuffle: 'shuffle', salsa: 'salsa', freeze: 'freeze', love: 'hearthands', chef: 'chefkiss', namaste: 'namaste', flex: 'flexpose', pew: 'fingerguns', micdrop: 'micdrop' }, DANCE_WORDS = { garba: 16, shuffle: 17, salsa: 19, freeze: 21 };
   let eggAt = performance.now() + R(35000, 70000), midnightDone = false, kn = 0, word = '';
   function pickEgg() {
     const ok = []; if (!reduce) ok.push('moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero');
@@ -1576,7 +1606,7 @@ export function initMascot(S, audio, api) {
       if (n === 'konami') {
         mood('excited', 3); M.face = 1; await say(L('konami'), 'shout', g, 500);
         M.moon = true; arms([-35, 24], [-145, 24]); await goFar(200); M.moon = false;
-        for (const d of [2, 7, 5, 9, 8, 3]) { M.dance = d; if (!reduce) M.sp = 1; mood('excited', 1.6); notes(); hearts(); await wait(1300, g); }
+        for (const d of [16, 7, 20, 9, 17, 21]) { M.dance = d; if (!reduce) M.sp = 1; mood('excited', 1.6); notes(); hearts(); await wait(1300, g); }
         M.dance = 0; gesture([-115, 32], [-65, 32], 1400); M.sq = .5; hearts(); await say('ta-da!', 'shout', g, 900);
       } else if (n === 'moon') {
         mood('smug', 3); await say(L('moon'), 'sly', g, 400); M.moon = true; arms([-35, 24], [-145, 24]); await goFar(220); M.moon = false; mood('smug', 2); gesture([-30, 24], [-150, 24], 1200); await wait(900, g);
@@ -1596,6 +1626,8 @@ export function initMascot(S, audio, api) {
         const q = reduce ? null : pickRest(); if (q) { await goTo(q, g, true); settleAt(q); }
         mood('sleepy', 5); M.ot = 1; M.wt = .3; await wait(1100, g); M.ot = 0; M.sleep = 1; await wait(R(3200, 4800), g); M.sleep = 0;
         mood('excited', 1.2); M.sq = .7; M.sp = 1; gesture([-115, 32], [-65, 32], 900); if (!reduce) await hop(M.x, M.y, g, 420, 70); await say(L('boo'), 'shout', g, 700);
+      } else if (DANCE_WORDS[n]) {
+        mood('excited', 3); M.dance = DANCE_WORDS[n]; if (!reduce) { notes(); hearts(); } await wait(3400, g); M.dance = 0;
       } else if (SHOWS.includes(n) || EMOTES.includes(n)) {
         await moves.run(n, g);
       } else if (n === 'guitar') {
@@ -1715,7 +1747,8 @@ export function initMascot(S, audio, api) {
     E.bhalo.setAttribute('opacity', M.idea > 0 ? (cl(M.idea * 1.6, 0, 1) * (.65 + .35 * Math.sin(t * 28))).toFixed(2) : (bpulse * .35).toFixed(2));
     // body
     const walk = !!M.go, sit = M.sit && !walk, stride = walk ? Math.sin(M.ph) : 0;
-    const hop = walk ? (M.moon ? 0 : Math.abs(stride) * 5 * cl(M.vel / 140, .3, 1.3)) : M.dance || M.run ? Math.abs(Math.sin(M.dph)) * (4 + 10 * (playing ? Math.max(.3, lv) : .7)) : 0;
+    const hop = walk ? (M.moon ? 0 : Math.abs(stride) * 5 * cl(M.vel / 140, .3, 1.3)) : M.dance || M.run ? Math.abs(Math.sin(M.dph)) * (4 + 10 * (playing ? Math.max(.3, lv) : .7)) * (M.dance ? danceLift(M.dance) : 1) : 0;
+    const sqEff = M.sq + (M.dance && !walk ? danceSquash(M.dance, M.dph) : 0);   // the body compresses as the step lands, then springs back
     const beatBob = playing && !M.sleep && !M.rest ? bpulse * (M.dance ? 2.5 : sit ? 1.6 : 2.2) : 0;
     const bob = hop + beatBob + (playing ? lv * 3 : Math.sin(t * (M.sleep ? 1.2 : 2)) * (M.sleep ? 1.6 : .8)) + (sit ? 4 : 0) + (M.sleep ? 5 : 0), fx = Math.cos((1 - M.sp) * TAU);
     let flipA = 0; if (M.flip) { const p = (now - M.flip.t0) / M.flip.ms; if (p >= 1) M.flip = null; else flipA = ease(p) * 360 * -M.flip.dir; }
@@ -1734,13 +1767,13 @@ export function initMascot(S, audio, api) {
         ln.setAttribute('x1', hp[0].toFixed(2)); ln.setAttribute('y1', hp[1].toFixed(2)); ln.setAttribute('x2', fx.toFixed(2)); ln.setAttribute('y2', fy.toFixed(2)); ln.style.display = Math.hypot(fx - hp[0], fy - hp[1]) > 16 ? '' : 'none';
       } else { if (el.hasAttribute('transform')) el.removeAttribute('transform'); if (ln.style.display !== 'none') ln.style.display = 'none'; }
     }
-    const u1 = size / 140, airU = M.air / u1 + (sit || M.sleep ? 0 : bob), lift = cl(airU / 80, 0, 1), sqz = 1 + M.sq * .18;
+    const u1 = size / 140, airU = M.air / u1 + (sit || M.sleep ? 0 : bob), lift = cl(airU / 80, 0, 1), sqz = 1 + sqEff * .18;
     E.sh.setAttribute('cx', (53 + lift * 3).toFixed(1)); E.sh.setAttribute('cy', (118 + M.air / u1).toFixed(1)); E.sh.setAttribute('rx', (32 * (1 - lift * .4) * sqz).toFixed(1)); E.sh.setAttribute('ry', (5.5 * (1 - lift * .3)).toFixed(2)); E.sh.setAttribute('opacity', (.5 * sc * (1 - lift * .65)).toFixed(2));
     E.sh0.setAttribute('cy', (117 + M.air / u1).toFixed(1)); E.sh0.setAttribute('rx', (17 * (1 - lift * .55) * sqz).toFixed(1)); E.sh0.setAttribute('opacity', (.6 * sc * (1 - lift * .9)).toFixed(2));
     if (M.sleep && now > zT) { zT = now + R(1900, 2800); zzz(); }
     const jx = (M.eff ? Math.sin(t * 55) * 1.4 * M.eff : raging ? Math.sin(t * 40) * 2 : 0) + (M.shake > 0 ? Math.sin(t * 50) * 1.3 : 0), mk = Math.round(Math.min(1.5, M.mad) * 20), key = mk * 100 + Math.round(M.mon * 10) * 10 + Math.round(M.pet * 5);
     if (key !== lastF) { lastF = key; const v = mk / 20; btn.style.filter = v > .02 || M.mon > .3 ? `${pet ? '' : `hue-rotate(${-24 * v}deg) saturate(${1 + 1.5 * v}) brightness(${1 + .1 * v})`}${M.mon > .3 ? ' drop-shadow(0 0 12px rgba(255,70,40,.85))' : ''}`.trim() : ''; btn.style.setProperty('--bl', (.35 + .5 * M.pet + .25 * Math.min(1, M.mad)).toFixed(2)); E.mnst.setAttribute('opacity', M.mon.toFixed(2)); }
-    const big = 1 + .28 * M.mon; btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${(1 + M.sq * .18) * big},${(1 - M.sq * .28) * big})`;
+    const big = 1 + .28 * M.mon; btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${(1 + sqEff * .18) * big},${(1 - sqEff * .28) * big})`;
     if (B && Math.hypot(B.px - M.x, B.py - M.y) > 8) place();
     pet?.draw({
       dt, size, x: M.x, y: M.y, face: M.face, spin: M.sp, roll: M.rot + flipA + headBeat, sx: sc * pop, sy: sc * pop * (1 + (walk ? Math.sin(M.ph * 2) * .03 : breath)), bob,
