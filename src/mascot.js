@@ -5,6 +5,7 @@ import { BeatTracker } from './beat.js';
 import { createPet3D } from './mascot-fur.js';
 import { createSmash } from './mascot-smash.js';
 import { createMoves, SHOWS, EMOTES, RAGES } from './mascot-moves.js';
+import { makeBag, chooseSpot } from './mascot-variety.js';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0], cl = (v, a, b) => Math.min(b, Math.max(a, v));
 const PAPER = '#f4ecd9', INK = '#1d140e', BR = '#d9b47a', TAU = Math.PI * 2;
@@ -174,6 +175,7 @@ export function initMascot(S, audio, api) {
     L: { a: 102, l: 22, ta: 102, tl: 22 }, Rm: { a: 78, l: 22, ta: 78, tl: 22 } };
   Object.assign(M, { pose: null, ft: null, exact: 0, dph: 0, vel: 0, lean: 0, lookS: 0, sx: 0, sy: 0, sacc: 1, air: 0, moon: false, flip: null, gs: null, gAuto: 0, gside: 0, bdir: 1, idea: 0 });
   const beat = new BeatTracker();
+  let phase = ''; const DBG = location.search.includes('debug'), act = (k, v) => { if (DBG) { if (k !== 'goto' && k !== 'dance') phase = k + (v === undefined ? '' : ':' + v); (window.__acts = window.__acts || []).push([Math.round(performance.now()), k, v === undefined ? '' : v]); } };      // a trace of what he chooses to do (debug builds only)
   const REST = [[102, 22], [78, 22]], arms = (l, r) => { if (l) [M.L.ta, M.L.tl] = l; if (r) [M.Rm.ta, M.Rm.tl] = r; };
   const pend = new Set(), pendMove = new Set(); let progressAt = performance.now();         // progressAt: the last time anything the behaviour loop awaits actually finished (the supervisor watches it)
   let writingDoodle = false;   // true while it chalks the visitor's name
@@ -212,28 +214,41 @@ export function initMascot(S, audio, api) {
   const PROP_KINDS = ['plant', 'books', 'headphones', 'mug', 'sketchbook', 'oldbook'];
   function spots(rs) {
     const out = [], add = (x, y, kind) => inV(x, y) && !hit(x, y, rs) && out.push({ x, y, kind });
-    rs.forEach((r) => { const kind = PROP_KINDS.includes(r.n) ? 'prop' : r.n === 'deck' ? 'deck' : 'edge'; (kind === 'deck' ? [.2, .5, .8] : [.5]).forEach((f) => add(r.l + (r.r - r.l) * f, r.t, kind)); });
-    for (let i = 0; i < 22; i++) add(R(BW + 8, innerWidth - BW - 8), R(BH + 8, innerHeight - 8), 'floor');
-    const sc = $('#scene')?.getBoundingClientRect(); if (sc) { add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
-      [.15, .3, .7, .85].forEach((fx) => [.08, .16].forEach((fy) => add(sc.left + sc.width * fx, sc.top + sc.height * fy, 'stage')));   // clear stage points (hit() still vetoes anything over deck/text)
-      [.15, .85].forEach((fx) => add(sc.left + sc.width * fx, sc.top + sc.height * .93, 'stage')); }
+    rs.forEach((r) => { const kind = PROP_KINDS.includes(r.n) ? 'prop' : r.n === 'deck' ? 'deck' : 'edge'; (kind === 'prop' ? [.5] : [.2, .5, .8]).forEach((f) => add(r.l + (r.r - r.l) * f, r.t, kind)); });
+    /* open floor is a jittered grid, so there are plenty of places to go however crowded the page is (a phone has very few free spots, and a random
+       scatter left it with two or three: he kept hopping between the same ones) */
+    const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95);
+    for (let y = BH + 8; y < innerHeight - 6; y += gy) for (let x = BW + 8; x < innerWidth - BW - 6; x += gx) add(x + R(-gx * .3, gx * .3), y + R(-gy * .3, gy * .3), 'floor');
+    const sc = $('#scene')?.getBoundingClientRect(); if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
     return out;
   }
-  const recentSpots = [];
-  /* a stage spot for performing/wandering: never on the props (books/cup corner was his whole life), not too far, not where he just was */
-  function pickSpot(minD = 110, maxD = 460) {
-    const all = spots(rects()).filter((q) => q.kind !== 'prop');
-    const dist = (q) => Math.hypot(q.x - M.x, q.y - M.y);
-    let pool = all.filter((q) => dist(q) >= minD && dist(q) <= maxD);
-    if (!pool.length) pool = all.filter((q) => dist(q) >= 60);
-    if (!pool.length) pool = all;
-    if (!pool.length) return null;
-    const fresh = pool.filter((q) => recentSpots.every((r) => Math.hypot(q.x - r.x, q.y - r.y) > 110));
-    const t = pick(fresh.length ? fresh : pool);
-    recentSpots.push({ x: t.x, y: t.y }); if (recentSpots.length > 3) recentSpots.shift();
-    return t;
+  const goTo = (p, g, jump) => { act('goto', Math.round(p.x) + ',' + Math.round(p.y) + ':' + (p.kind || '') + ' from ' + Math.round(M.x) + ',' + Math.round(M.y)); const path = plan({ x: M.x, y: M.y }, p, rects()); if (!path) { if (jump && Math.hypot(p.x - M.x, p.y - M.y) > 140) leapAt = Math.max(leapAt, performance.now() + R(35000, 65000)); return jump ? hop(p.x, p.y, g, 700 + Math.hypot(p.x - M.x, p.y - M.y) * .8) : Promise.reject('x'); } return mover((res, rej) => { if (M.go) M.go.rej('x'); M.go = { path, i: 1, res, rej, g, t0: performance.now() }; }); };   // no walkable way (e.g. the deck spans the phone): hop over it
+  /* ── the stage: where he can walk to from here, and where to go next ── */
+  function walkable(from, rs) {      // one flood fill, then any place can be asked "can he walk there?" (cheaper than a path search for every place)
+    const C = 12, cols = Math.ceil(innerWidth / C), rows = Math.ceil(innerHeight / C), id = (x, y) => y * cols + x, seen = new Uint8Array(cols * rows), memo = new Map();
+    const free = (x, y) => { const k = id(x, y); let v = memo.get(k); if (v === undefined) { v = inV(x * C + C / 2, y * C + C / 2) && !hit(x * C + C / 2, y * C + C / 2, rs); memo.set(k, v); } return v; };
+    const s = [cl((from.x / C) | 0, 0, cols - 1), cl((from.y / C) | 0, 0, rows - 1)], qu = [s]; seen[id(...s)] = 1;
+    for (let i = 0; i < qu.length; i++) { const [x, y] = qu[i]; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const nx = x + dx, ny = y + dy; if ((dx || dy) && nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[id(nx, ny)] && free(nx, ny)) { seen[id(nx, ny)] = 1; qu.push([nx, ny]); } } }
+    return (to) => { const cx = cl((to.x / C) | 0, 0, cols - 1), cy = cl((to.y / C) | 0, 0, rows - 1); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && seen[id(nx, ny)]) return true; } return false; };
   }
-  const goTo = (p, g, jump) => { const path = plan({ x: M.x, y: M.y }, p, rects()); if (!path) return jump ? hop(p.x, p.y, g, 700 + Math.hypot(p.x - M.x, p.y - M.y) * .8) : Promise.reject('x'); return mover((res, rej) => { if (M.go) M.go.rej('x'); M.go = { path, i: 1, res, rej, g, t0: performance.now() }; }); };   // no walkable way (e.g. the deck spans the phone): hop over it
+  let leapAt = performance.now() + R(14000, 28000); const stageHist = [];
+  /* Somewhere new, a stroll away, on foot whenever there is a way (mascot-variety.js scores the places). A part of the page he cannot walk to (on a phone the
+     turntable fills the width, so the top and the bottom are separate) is a leap, which is only allowed now and then: it used to be every other move. */
+  function pickStage(o = {}) {
+    const rs = rects(), can = walkable({ x: M.x, y: M.y }, rs), now = performance.now(), k = cl(BW / 29, .8, 1.4);
+    const cands = spots(rs).filter((q) => q.kind !== 'prop').map((q) => ({ ...q, walk: can(q) })), stuck = !cands.some((q) => q.walk && Math.hypot(q.x - M.x, q.y - M.y) > 80 * k);
+    const q = chooseSpot(cands, { from: { x: M.x, y: M.y }, hist: stageHist, vw: innerWidth, vh: innerHeight, leap: (!!o.leap && now >= leapAt) || stuck, min: (o.min ?? 110) * k, ideal: (o.ideal ?? 240) * k, max: (o.max ?? 520) * k });
+    if (!q) return null; if (!q.walk) leapAt = now + R(40000, 75000);
+    stageHist.unshift({ x: q.x, y: q.y, kind: q.kind }); stageHist.length = Math.min(stageHist.length, 8); return q;
+  }
+  async function leapTo(q, g) {      // across a gap he cannot walk over: a proper bound (often with a flip), not a routine hop
+    const d = Math.hypot(q.x - M.x, q.y - M.y), ms = 760 + d * .55; M.face = q.x >= M.x ? 1 : -1;
+    try {
+      mood('excited', 1.6); arms([-115, 32], [-65, 32]); M.sq = .5; await wait(280, g);
+      if (!reduce && Math.random() < .6) M.flip = { t0: performance.now(), ms: ms * .92, dir: M.face };
+      await hop(q.x, q.y, g, ms, Math.min(170, 70 + d * .16)); M.sq = .65; M.sp = 0; await wait(160, g);
+    } finally { M.flip = null; }
+  }
 
   /* ── speech cards ── one walnut-and-brass card with one soft tail for every mood; colours and mood lettering live in styles.css */
   function shape(w, h, tip) {
@@ -306,11 +321,7 @@ export function initMascot(S, audio, api) {
   };
   const hearts = () => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mn mh', textContent: '♥' }), r = btn.getBoundingClientRect(); e.style.cssText = `left:${r.left + R(r.width * .2, r.width * .8)}px;top:${r.top + 4}px;--dx:${R(-18, 18)}px;--r:${R(-20, 20)}deg`; document.body.append(e); e.onanimationend = () => e.remove(); };
   const DANCES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], MIC_ARM = [104, 33];   // arm patterns live in danceArms(); MIC_ARM holds the mic up beside the mouth. 16 garba, 17 shuffle, 18 moonwalk glide, 19 salsa, 20 DJ scratch, 21 break freeze
-  /* shuffle-bags: every dance/emote/show gets its turn before any repeats (pure random felt like the same 3 moves forever) */
-  const bag = (arr) => { let pool = [], last = null; return () => { if (!pool.length) { pool = [...arr]; for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; } if (pool.length > 1 && pool[pool.length - 1] === last) [pool[0], pool[pool.length - 1]] = [pool[pool.length - 1], pool[0]]; } last = pool.pop(); return last; }; };
-  const nextDance = bag(DANCES), nextEmote = bag(EMOTES), nextShow = bag([...SHOWS, ...EMOTES]);
-  let lastMove = '';   // debug/audit: what perform() chose last
-  async function rest(g) {      // a proper breather: walks off, sits, pants, does something calm (no mic, no lip-sync), then bursts back at full energy
+  async function rest(g) {      act('rest');      // a proper breather: walks off, sits, pants, does something calm (no mic, no lip-sync), then bursts back at full energy
     restDue = performance.now() + R(55000, 85000);
     try {
       M.dance = 0; M.micT = 0; M.sway = 0; M.rest = 1; mood('sad', 2.2); arms([60, 26], [120, 26]);
@@ -337,69 +348,99 @@ export function initMascot(S, audio, api) {
       await say(addressVisitor(L('recharged')), 'shout', g, 600); M.dance = nextDance(); await wait(900, g);
     } finally { M.rest = 0; M.sit = 0; M.nod = 0; M.tilt = 0; M.dance = 0; arms(...REST); }
   }
+  /* ── the programme ──
+     While the record plays he works through a shuffled programme instead of choosing moves at random. Every dance, emote and set-piece comes round once before any
+     comes round again, the mood of the music only tilts what he picks, a stroll somewhere new is just one item among many, and crossing the page is a rare leap.
+     (Before this, three picks in four were "go somewhere" or "hop three times", so he spent a quarter of his time in the air bouncing between the same few spots.) */
+  const DANCE_HI = new Set([2, 6, 8, 9, 11, 12, 13, 16, 17, 21]), DANCE_LO = new Set([14, 18]);
+  const danceFit = (d) => { const e = DANCE_HI.has(d) ? 'hi' : DANCE_LO.has(d) ? 'lo' : 'mid'; return ({ hype: { hi: 1, mid: .8, lo: .35 }, groove: { hi: .9, mid: 1, lo: .6 }, chill: { hi: .3, mid: .85, lo: 1 }, moody: { hi: .2, mid: .7, lo: 1 } }[beat.mood] || { hi: 1, mid: 1, lo: 1 })[e]; };
+  const danceBag = makeBag(DANCES), nextDance = () => danceBag.next(danceFit);
+  const INLINE = ['heart', 'wave', 'flex', 'cheer', 'clap', 'point'], EMO_SOFT = new Set(['heart', 'wave', 'kiss', 'namaste', 'hearthands', 'shrug', 'chefkiss', 'salute']), EMO_LOUD = new Set(['cheer', 'flex', 'clap', 'victory', 'micdrop', 'fingerguns', 'flexpose', 'mindblown']);
+  const emoteBag = makeBag([...INLINE, ...EMOTES]), nextEmote = () => emoteBag.next((e) => (beat.mood === 'chill' || beat.mood === 'moody' ? (EMO_LOUD.has(e) ? .5 : 1) : beat.mood === 'hype' ? (EMO_SOFT.has(e) ? .55 : 1) : 1));
+  const showBag = makeBag([...SHOWS, 'flip', 'moon']);
+  const COMBOS = { disco: [5, 3, 6, 5], street: [11, 12, 17, 21], desi: [13, 16, 14, 13], smooth: [18, 19, 20], robot: [7, 8, 9, 2], party: [2, 9, 11, 8] }, COMBO_MOOD = { street: 'hype', party: 'hype', desi: 'groove', disco: 'groove', robot: 'groove', smooth: 'chill' };
+  const comboBag = makeBag(Object.keys(COMBOS)), nextCombo = () => comboBag.next((c) => (beat.mood === COMBO_MOOD[c] ? 1 : beat.mood === 'chill' || beat.mood === 'moody' ? (COMBO_MOOD[c] === 'chill' ? 1 : .35) : .7));
+  const BITS = ['bang', 'guitar', 'spin', 'sway', 'nod', 'micSway', 'hum'], travelBag = makeBag(['strut', 'strut', 'mic', 'moon']);
+  const nextBit = () => bitBag.next((b) => { const calmMood = beat.mood === 'chill' || beat.mood === 'moody', slow = b === 'sway' || b === 'nod' || b === 'hum' || b === 'micSway'; return b === 'guitar' && calmMood ? 0 : calmMood ? (slow ? 1 : .3) : (slow ? .45 : 1); });
+  const bitBag = makeBag(BITS);
+  const CATS = {      // one slot per act: each category comes round once per cycle of the bag, and the music only changes how many slots each gets
+    hype: ['dance', 'dance', 'dance', 'combo', 'combo', 'emote', 'emote', 'show', 'show', 'bit', 'bit', 'travel'],
+    groove: ['dance', 'dance', 'dance', 'combo', 'emote', 'emote', 'emote', 'show', 'bit', 'bit', 'travel', 'travel'],
+    chill: ['dance', 'dance', 'emote', 'emote', 'emote', 'bit', 'bit', 'bit', 'combo', 'show', 'travel', 'travel'],
+    moody: ['bit', 'bit', 'bit', 'dance', 'dance', 'emote', 'emote', 'combo', 'travel', 'travel'],
+  }, catBags = {};
+  const singing = () => (Math.random() < .3 ? 1 : 0);
+  async function inlineEmote(e, g) {      // short, readable, always with a body in motion
+    if (e === 'heart') { mood('shy', 2); arms([-35, 24], [-145, 24]); for (let i = 0; i < 6; i++) { hearts(); await wait(330, g); } }
+    else if (e === 'wave') { mood('happy', 2); for (let i = 0; i < 8; i++) { arms([-100 + (i % 2) * 34, 34], null); await wait(190, g); } }
+    else if (e === 'flex') { mood('smug', 2.4); arms([-25, 24], [-155, 24]); await wait(1100, g); arms([-155, 24], [-25, 24]); await wait(900, g); }
+    else if (e === 'cheer') { mood('excited', 2); arms([-115, 32], [-65, 32]); for (let i = 0; i < 2; i++) { notes(); await hop(M.x, M.y, g, 480, 90); } }
+    else if (e === 'clap') { for (let i = 0; i < 10; i++) { arms(i % 2 ? [150, 26] : [0, 38], i % 2 ? [30, 26] : [180, 38]); if (i % 3 === 0) notes(); await wait(170, g); } }
+    else { mood('excited', 2); const tx = R(0, innerWidth), ty = R(0, innerHeight); M.tgt = { x: tx, y: ty }; reach(tx, ty, 50); await wait(1300, g); M.tgt = null; }
+  }
+  async function doEmote(e, g) { if (INLINE.includes(e) || reduce) await inlineEmote(INLINE.includes(e) ? e : pick(INLINE), g); else await moves.run(e, g); }
+  async function doShow(n, g) { if (n === 'flip' || n === 'moon') await egg(g, n); else await moves.run(n, g); }
+  async function finale(g, only) {      // a pose to land a routine on
+    const k = only || pick(['tada', 'flex', 'bow']);
+    if (k === 'tada') { mood('excited', 1.6); arms([-115, 32], [-65, 32]); M.sq = .45; if (!reduce) await hop(M.x, M.y, g, 460, 80); hearts(); notes(); await wait(450, g); }
+    else if (k === 'flex') { mood('smug', 2); arms([-25, 24], [-155, 24]); M.sq = .25; await wait(950, g); }
+    else { mood('happy', 2); arms([-40, 26], [-140, 26]); M.tilt = 22 * M.face; await wait(800, g); M.tilt = 0; }
+  }
+  async function danceAct(g, only) {      // one or two dances, long enough to be recognised, sometimes with a spin to finish
+    const n = only ? 1 : Math.random() < .35 ? 2 : 1; M.micT = singing();
+    for (let i = 0; i < n && (playing || only); i++) { const d = only || nextDance(); act('act', 'dance:' + d); M.dance = d; mood(musicMood(), 2.4); if (i && !reduce) M.sp = 1; await wait(R(2600, 3800), g); }
+    if (!reduce && Math.random() < .4) { M.sp = 1; await wait(650, g); }
+  }
+  async function comboAct(g, only) {      // a little routine: three or four different dances strung together, finished with a pose
+    const name = only || nextCombo(), seq = COMBOS[name]; act('act', 'combo:' + name); M.micT = singing();
+    for (let i = 0; i < seq.length && (playing || only); i++) { M.dance = seq[i]; mood(musicMood(), 2); if (i && !reduce) M.sp = 1; await wait(R(1500, 2100), g); }
+    M.dance = 0; M.micT = 0; if (playing || only) await finale(g);
+  }
+  async function bitAct(g, only) {
+    const b = only || nextBit(); act('act', 'bit:' + b);
+    const stepSide = async (range, ms, ah) => { const x = cl(M.x + R(-range, range), BW + 8, innerWidth - BW - 8); await hop(hit(x, M.y, rects()) ? M.x : x, M.y, g, ms, ah); };
+    if (b === 'bang') { M.dance = 4; await wait(R(2000, 3000), g); if (!reduce) { M.dance = pick([6, 9]); await wait(1300, g); } }
+    else if (b === 'spin') { M.dance = nextDance(); for (let i = 0; i < 3 && playing; i++) { M.sp = 1; await wait(950, g); } }
+    else if (b === 'guitar') { M.dance = 10; mood('hyped', 2.4); if (Math.random() < .5) chirp('guitar', 'shout', 1500); await wait(R(3600, 5600), g); }
+    else if (b === 'sway') { M.sway = 1; M.nod = 1; mood('bliss', 3); for (let i = 0; i < 3 && playing; i++) { await stepSide(50, 620, 8); await wait(R(600, 1100), g); } }
+    else if (b === 'nod') { M.nod = 1; M.sway = 1; mood('dreamy', 3.5); await wait(R(3000, 4500), g); }
+    else if (b === 'hum') { M.nod = 1; M.sway = 1; mood('bliss', 3); for (let i = 0; i < 4; i++) { notes(); await wait(R(650, 950), g); } }
+    else { M.micT = 1; M.sway = 1; if (reduce) await wait(2500, g); else for (let i = 0; i < 3 && playing; i++) { await stepSide(70, 420, 18); await wait(R(150, 450), g); } }
+  }
+  async function strollAct(g, only) {      // walk somewhere new in character, or (rarely) leap across the page
+    if (only === 'leap') leapAt = 0;
+    const style = travelBag.next(), q = pickStage({ leap: true }); if (!q) return danceAct(g);
+    act('act', 'travel:' + style + (q.walk ? '' : ':leap'));
+    if (!q.walk) return leapTo(q, g);
+    if (style === 'moon') { M.moon = true; arms([-35, 24], [-145, 24]); mood('smug', 2); }
+    else { M.micT = style === 'mic' ? 1 : 0; M.dance = style === 'mic' && Math.random() < .5 ? 0 : nextDance(); mood('excited', 2); }
+    try { await goTo(q, g, true); } finally { M.moon = false; }
+  }
+  let lastMove = '';      // debug/audit: the kind of act the programme chose last
   async function perform(g) {
-    M.micT = 0; let last = '', still = 0;
-    const bout = performance.now() + R(22000, 38000);     // a bout of full energy, then hand control back to decide(): pranks, easter eggs and rests all live there
+    M.micT = 0; M.sit = 0; let last = '', last2 = '', lastStroll = performance.now() - 4000;
+    const bout = performance.now() + R(24000, 40000);     // a bout of full energy, then hand control back to decide(): pranks, easter eggs and rests all live there
     let anchor = { x: M.x, y: M.y, t: performance.now() };
-    const MOV = ['strut', 'micWalk', 'strut', 'micWalk', 'jump'], STL = ['dance', 'micDance', 'dance', 'emote', 'show', 'dance', 'emote', 'bang', 'spin', 'micSway'];   // showcase-first: dances/emotes/shows are the act, travel is just how he changes stage
-    const TBL = {       // the original moves are all here for every kind of song; the feel of the music only tilts the odds (hype: more jumps, headbangs, air guitar; chill: a little swaying between the dancing)
-      hype: { mv: .34, mov: [...MOV, 'jump', 'micJump'], st: [...STL, 'guitar', 'bang', 'spin', 'show', 'emote'] },
-      groove: { mv: .28, mov: MOV, st: [...STL, 'show', 'emote'] },
-      chill: { mv: .22, mov: MOV, st: [...STL, 'sway', 'emote'] },
-      moody: { mv: .2, mov: MOV, st: [...STL, 'nod', 'sway', 'emote'] },
-    }, isMover = (m) => ['strut', 'micWalk', 'jump', 'micJump', 'travel'].includes(m);
-    const calm = () => { M.dance = 0; M.micT = 0; M.sway = 0; arms(...REST); };
-    const hopSide = async (range, ms, ah) => { const x = cl(M.x + R(-range, range), BW + 8, innerWidth - BW - 8); await hop(hit(x, M.y, rects()) ? M.x : x, M.y, g, ms, ah); };
+    const calm = () => { M.dance = 0; M.micT = 0; M.sway = 0; M.nod = 0; M.tilt = 0; M.sit = 0; M.moon = false; arms(...REST); };
     while (playing && performance.now() < bout) {
-      let mv; for (let n = 0; n < 6; n++) { const tb = TBL[beat.mood] || TBL.groove; mv = reduce ? pick(['micSway', 'dance', 'emote', 'dance']) : (still >= 3 || Math.random() < tb.mv) ? pick(tb.mov) : pick(tb.st); if (mv !== last) break; }   // showcase moves chain; a mover only after 3 stills or on the (now small) mover roll
-      still = isMover(mv) ? 0 : still + 1; last = mv;
-      const nowT = performance.now(); if (Math.hypot(M.x - anchor.x, M.y - anchor.y) > 60) anchor = { x: M.x, y: M.y, t: nowT };
-      else if (!reduce && nowT - anchor.t > 14000) { mv = 'travel'; still = 0; }       // anti-stuck only: dancing in place is the show, not being stuck
-      lastMove = mv; if (!isMover(mv)) anchor = { x: M.x, y: M.y, t: performance.now() };   // a showcase resets the anti-stuck clock
-      mood(musicMood(), 2.4);
+      const t0 = performance.now(); if (Math.hypot(M.x - anchor.x, M.y - anchor.y) > 60) anchor = { x: M.x, y: M.y, t: t0 };
+      const cats = (catBags[beat.mood] = catBags[beat.mood] || makeBag(CATS[beat.mood] || CATS.groove));
+      let cat = reduce ? pick(['bit', 'dance', 'emote']) : cats.next();
+      if (!reduce) {
+        if (cat === 'travel' && t0 - lastStroll < 9000) cat = cats.next();                     // no strolling twice in quick succession
+        if (cat === last && cat === last2) cat = cats.next();                                   // never the same kind of thing three times running
+        if (t0 - anchor.t > 17000) cat = 'travel';                                              // and never rooted to one spot for ages
+      }
+      mood(musicMood(), 2.4); last2 = last; last = cat; lastMove = cat;
       try {
-        if (mv === 'travel') {
-          M.micT = Math.random() < .5 ? 1 : 0; M.dance = nextDance(); mood('excited', 2);
-          const far = pickSpot(170, 520);
-          if (far) await goTo(far, g, true); else await hopSide(220, 700, 90);
-          anchor = { x: M.x, y: M.y, t: performance.now() };
-        } else if (mv === 'strut' || mv === 'micWalk') {
-          if (mv === 'micWalk') M.micT = 1;
-          M.dance = mv === 'strut' || Math.random() < .6 ? nextDance() : 0;
-          const sp = pickSpot(120, 420); if (sp) await goTo(sp, g, true); else await wait(1500, g);
-        } else if (mv === 'jump' || mv === 'micJump') {
-          if (mv === 'micJump') M.micT = 1;
-          for (let i = 0; i < 2 && playing; i++) { arms([-115, 32], [-65, 32]); if (i === 1 && !reduce) M.sp = 1; await hopSide(110, 520, R(55, 115)); await wait(60, g); }
-        } else if (mv === 'dance' || mv === 'micDance') {
-          if (mv === 'micDance') M.micT = 1;
-          for (let i = 0; i < 2 && playing; i++) { M.dance = nextDance(); if (i && !reduce) M.sp = 1; await wait(R(1800, 2600), g); }
-        } else if (mv === 'bang') {
-          M.dance = 4; await wait(R(2000, 3000), g); if (!reduce) { M.dance = pick([6, 9]); await wait(1300, g); }
-        } else if (mv === 'spin') {
-          M.dance = nextDance(); for (let i = 0; i < 3 && playing; i++) { M.sp = 1; await wait(950, g); }
-        } else if (mv === 'guitar') {
-          M.dance = 10; mood('hyped', 2.4); if (Math.random() < .5) chirp('guitar', 'shout', 1500); await wait(R(3600, 5600), g);
-        } else if (mv === 'sway') {
-          M.sway = 1; M.nod = 1; mood('bliss', 3); for (let i = 0; i < 3 && playing; i++) { await hopSide(50, 620, 8); await wait(R(600, 1100), g); }
-        } else if (mv === 'nod') {
-          M.nod = 1; M.sway = 1; mood('dreamy', 3.5); await wait(R(3000, 4500), g);
-        } else if (mv === 'micSway') {
-          M.micT = 1; M.sway = 1;
-          if (reduce) await wait(2500, g); else for (let i = 0; i < 3 && playing; i++) { await hopSide(70, 420, 18); await wait(R(150, 450), g); }
-        } else if (mv === 'show') {
-          await moves.run(reduce ? nextEmote() : nextShow(), g);
-        } else if (!reduce && Math.random() < .65) {        // the exclusive emotes are part of the act now, not typed-only secrets
-          await moves.run(nextEmote(), g);
-        } else {        // quick arm emotes: short, readable, always with a body in motion
-          const e = pick(['heart', 'wave', 'flex', 'cheer', 'clap', 'point']);
-          if (e === 'heart') { mood('shy', 2); arms([-35, 24], [-145, 24]); for (let i = 0; i < 6 && playing; i++) { hearts(); await wait(330, g); } }
-          else if (e === 'wave') { mood('happy', 2); for (let i = 0; i < 8 && playing; i++) { arms([-100 + (i % 2) * 34, 34], null); await wait(190, g); } }
-          else if (e === 'flex') { mood('smug', 2.4); arms([-25, 24], [-155, 24]); await wait(1100, g); arms([-155, 24], [-25, 24]); await wait(900, g); }
-          else if (e === 'cheer') { mood('excited', 2); arms([-115, 32], [-65, 32]); for (let i = 0; i < 2 && playing; i++) { notes(); await hop(M.x, M.y, g, 480, 90); } }
-          else if (e === 'clap') { for (let i = 0; i < 10 && playing; i++) { arms(i % 2 ? [150, 26] : [0, 38], i % 2 ? [30, 26] : [180, 38]); if (i % 3 === 0) notes(); await wait(170, g); } }
-          else { mood('excited', 2); const tx = R(0, innerWidth), ty = R(0, innerHeight); M.tgt = { x: tx, y: ty }; reach(tx, ty, 50); await wait(1300, g); M.tgt = null; }
-        }
+        if (cat === 'dance') await danceAct(g);
+        else if (cat === 'combo') await comboAct(g);
+        else if (cat === 'emote') { const e = nextEmote(); act('act', 'emote:' + e); await doEmote(e, g); }
+        else if (cat === 'show') { const n = showBag.next(); act('act', 'show:' + n); await doShow(n, g); }
+        else if (cat === 'travel') { lastStroll = t0; await strollAct(g); anchor = { x: M.x, y: M.y, t: performance.now() }; }
+        else await bitAct(g);
       } finally { calm(); }
+      if (performance.now() - t0 < 300) await wait(300, g);                                    // (a move that could not run must not spin this loop)
     }
     M.micT = 0;
   }
@@ -1009,7 +1050,7 @@ export function initMascot(S, audio, api) {
 
   async function prank(g) {
     const kinds = ['stop', 'vol', 'vol', 'trim', 'skip']; if (S.arm.mode === 'down') kinds.push('lever', 'lever');
-    const kind = pick(kinds), el = $({ stop: '#power', lever: '#lever', vol: '#volume', trim: '#trim', skip: '#nextBtn' }[kind]); if (!el) return;
+    const kind = pick(kinds); act('prank', kind); const el = $({ stop: '#power', lever: '#lever', vol: '#volume', trim: '#trim', skip: '#nextBtn' }[kind]); if (!el) return;
     pr = true; const v0 = S.volume, t0 = S.trim, i0 = S.rec.index, p0 = S.rec.pos, was = playing;
     try {
       if (kind === 'stop') { if (!(await operate(el, g, { done: () => api.setMotor(false) }))) return; await say(L('prank'), 'sly', g, 1000); await wait(900, g); await operate(el, g, { quick: true, done: () => api.autoCue() }); }
@@ -1023,7 +1064,7 @@ export function initMascot(S, audio, api) {
       pr = false;
     }
   }
-  async function ride(g) {
+  async function ride(g) {      act('ride');
     const rc = $('#record').getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, R0 = rc.width * .44, th = R(0, TAU), r = R(.3, .65) * R0, s = nearTo(cx, cy, rc.width + 40); if (!s) return;
     await goTo(s, g, true); M.face = cx >= M.x ? 1 : -1; await say(L('ride'), 'say', g, 700);
     await hop(cx + Math.cos(th) * r, cy + Math.sin(th) * r + BH * .5, g, 650); M.dc = mkDisc(cx, cy, R0, th, r); M.mode = 'disc'; await until(() => M.mode !== 'disc', g);
@@ -1222,7 +1263,7 @@ export function initMascot(S, audio, api) {
     if (D.hold) { const u = size / 140, r = (D.W * D.s) / 2, y2 = D.y - D.lift + .7 * r, hs = [-.62, .62].map((k) => [50 + ((D.x + k * r - M.x) / u) * M.face, 118 + (y2 - M.y) / u]).sort((p, q) => p[0] - q[0]), A2 = ([sx, sy], px) => [(Math.atan2(sy - 68, sx - px) * 180) / Math.PI, Math.hypot(sx - px, sy - 68)]; arms(A2(hs[0], 12), A2(hs[1], 88)); }   // both hands under the disc
   }
   const flyTo = (to, ms, g) => { D.from = { x: D.x, y: D.y, s: D.s }; D.to = to; D.ms = ms; D.p = 0; return until(() => D.p >= 1, g); };
-  async function inspect(g, rage) {
+  async function inspect(g, rage) {      act('inspect');
     const rec = $('#record'), sheen = $('.sheen'); if (!rec || S.motor || S.arm.mode !== 'parked') return;
     const rc = rec.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, s = nearTo(cx, cy, rc.width + 40); if (!s) return;
     curious = true; const bh0 = BH, Dh = size * .95;
@@ -1241,7 +1282,7 @@ export function initMascot(S, audio, api) {
     if (!rage) { M.dance = 1; await say(L('back'), 'say', g, 1500); }
   }
   /* nudge a line of text, but only from right beside it, with the hands on its edge (no pushing things from across the room) */
-  async function shove(g) {
+  async function shove(g) {      act('shove');
     const el = $(pick(['.tagline', '#title', '#artist'])); if (!el || !el.offsetWidth) return;
     const rg = document.createRange(); rg.selectNodeContents(el); const r = rg.getBoundingClientRect(); if (r.width < 8) return;
     const cy = (r.top + r.bottom) / 2, rs = rects(), side = pick([-1, 1]);
@@ -1258,16 +1299,17 @@ export function initMascot(S, audio, api) {
     }
   }
   on(bub.querySelector('.mtx'), 'click', () => { if (writingDoodle) hide(); else if (!tourOn && !curious) interrupt(); });   // tap a bubble to dismiss it
+  const anticBag = makeBag(['look', 'look', 'chat', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'dance', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud', 'emote', 'emote', 'emote', 'show']), anticBagReduce = makeBag(['look', 'chat', 'yawn', 'stretch']);
   async function antic(g) {
-    const k = pick(reduce ? ['look', 'chat', 'yawn', 'stretch'] : ['look', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'spin', 'dance', 'dance', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud', 'emote', 'emote', 'emote', 'show']);
+    const k = (reduce ? anticBagReduce : anticBag).next(); act('antic', k);      // a shuffle bag: the same little thing never comes round twice in a row
     if (k === 'look') { mood('curious', 2.6); M.tgt = { x: R(0, innerWidth), y: R(0, innerHeight) }; await wait(R(1400, 2600), g); M.tgt = null; }
     else if (k === 'stretch') { mood('happy', 1.8); arms([-70, 30], [-110, 30]); await wait(1300, g); arms(...REST); }
     else if (k === 'yawn') { mood('sleepy', 2.4); M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; }
     else if (k === 'spin' && !reduce) { mood('happy', 1.6); M.sp = 1; await wait(1000, g); }
     else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); await say(L('chat'), 'say', g); }
-    else if (k === 'dance') { mood('happy', 3.4); M.dance = nextDance(); await wait(3200, g); M.dance = 0; }
-    else if (k === 'emote') await moves.run(nextEmote(), g);
-    else if (k === 'show') await moves.run(nextShow(), g);
+    else if (k === 'dance') { mood('happy', 3.4); const d = nextDance(); act('dance', d); M.dance = d; await wait(R(3000, 4200), g); M.dance = 0; }
+    else if (k === 'emote') { const e = nextEmote(); act('emote', e); await doEmote(e, g); }
+    else if (k === 'show') { const n = showBag.next(); act('show', n); await doShow(n, g); }
     else if (k === 'hiccup') { for (let i = 0; i < 2; i++) { M.sq = .55; await hop(M.x, M.y, g, 300, 14); blurt('hic!', 'say', 900); await wait(900, g); } }
     else if (k === 'sneeze') { mood('surprised', 1.2); arms([-70, 26], [-110, 26]); await wait(700, g); M.sq = .8; M.rot = 14; blurt('…ah… ACHOO!', 'shout', 1500); await wait(1500, g); }
     else if (k === 'scratch') { mood('happy', 2.2); arms(null, [-125, 30]); for (let i = 0; i < 6; i++) { M.Rm.ta = -125 + (i % 2) * 18; await wait(260, g); } }
@@ -1280,12 +1322,18 @@ export function initMascot(S, audio, api) {
   async function wander(g) {
     if (!reduce && Math.random() < .08) return shove(g);
     if (!reduce && Math.random() < .05) return lounge(g);
-    if (reduce) { await antic(g); return; }
-    const t = pickSpot(90, 420); if (!t) { await antic(g); return; }
-    await goTo(t, g, true); M.sit = t.kind === 'edge' ? 1 : 0;      // no walkable path (boxed in by deck/text)? hop out instead of failing silently forever
+    const t = reduce ? null : pickStage({ leap: true }); if (!t) { await antic(g); return; }
+    act('wander', t.kind + (t.walk ? '' : ':leap'));
+    if (t.walk) await goTo(t, g, true); else await leapTo(t, g);      // (a part of the page he cannot walk to is a rare leap; boxed in with no way out, the hop in goTo still gets him out)
+    M.sit = t.kind === 'edge' || t.kind === 'deck' ? 1 : 0;
     for (let i = 0, n = 1 + ((R(0, 2)) | 0); i < n; i++) await antic(g);
   }
   async function run(a, g) {
+    if (a.k === 'dbgact') {      // debug hook only (?debug): run one act of the programme by name
+      const calm = () => { M.dance = 0; M.micT = 0; M.sway = 0; M.nod = 0; M.tilt = 0; M.sit = 0; M.moon = false; arms(...REST); };
+      try { if (a.c === 'dance') await danceAct(g, +a.n || undefined); else if (a.c === 'combo') await comboAct(g, a.n); else if (a.c === 'finale') await finale(g, a.n); else if (a.c === 'bit') await bitAct(g, a.n); else if (a.c === 'stroll') await strollAct(g, a.n); else if (a.c === 'emote') await doEmote(a.n, g); else if (a.c === 'show') await doShow(a.n, g); } finally { calm(); }
+      return;
+    }
     if (a.k === 'nameSaved') { mood('happy', 2.5); await say(`nice to meet you, ${visitorName}!`, 'say', g, 900); offer(); return; }
     if (a.k === 'nameLater') { mood('happy', 1.5); await say('no pressure. i’ll call you friend for now.', 'say', g, 900); offer(); return; }
     if (a.k === 'wake') {
@@ -1364,10 +1412,10 @@ export function initMascot(S, audio, api) {
       reaskDone = true; nameSkipped = false; mood('curious', 2); await say('psst… i never got your name. tell me, and i’ll write it in chalk for you.', 'say', g, 800); openNamePanel(); return;
     }
     if (!reduce && now > eggAt && now - born > 25000 && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep && namePanel.hidden && !chipExp) {     // a rare easter egg, every few minutes at most
-      eggAt = now + R(45000, 90000); const n = pickEgg(); if (n) return egg(g, n);
+      eggAt = now + R(30000, 70000); const n = pickEgg(); if (n) { act('egg', n); return egg(g, n); }
     }
     if (!playing && quiet > 30000) return snooze(g);        // walks to a cosy spot, yawns, nods off, then sleeps until touched
-    if (!reduce && now > prankAt && (playing || quiet > 3500) && (playing || quiet < 26000) && now - born > 18000 && !M.petting) { prankAt = now + R(22000, 48000); return playing ? prank(g) : Math.random() < .5 && !S.motor && S.arm.mode === 'parked' ? inspect(g) : ride(g); }
+    if (!reduce && now > prankAt && (playing || quiet > 3500) && (playing || quiet < 26000) && now - born > 18000 && !M.petting) { prankAt = now + (playing ? R(38000, 80000) : R(22000, 48000)); return playing ? prank(g) : Math.random() < .5 && !S.motor && S.arm.mode === 'parked' ? inspect(g) : ride(g); }
     if (playing && now > restDue) return rest(g);
     if (playing) return perform(g);
     return wander(g);
@@ -1582,21 +1630,22 @@ export function initMascot(S, audio, api) {
     return out;
   }
   function pickRest() {
-    const sp = restSpots(); if (!sp.length) return null; const W = { vinyl: 5, side: 4.6, prop: 4, deck: 2.8, ledge: 2 };
+    const sp = restSpots(); if (!sp.length) return null; const W = { vinyl: 5, side: 4.6, prop: 4, deck: 2.8, ledge: 2 }, can = walkable({ x: M.x, y: M.y }, rects());
     for (const q of sp) {
       q.sc = (W[q.kind] || 1) + R(0, 1.6) - Math.hypot(q.x - M.x, q.y - M.y) / 500 + (playing && (q.kind === 'vinyl' || q.kind === 'side') ? 1.6 : 0) + (S.omega > 1 && q.kind === 'vinyl' ? 1 : 0);
       if (usedRest.some((u) => Math.hypot(u.x - q.x, u.y - q.y) < 90)) q.sc -= 3.5;      // do not always pick the same seat
+      if (!can(q)) q.sc -= 2.4;      // a seat across a gap means a leap to get there: fine now and then, not every time
     }
     sp.sort((a, b) => b.sc - a.sc); const q = sp[0]; usedRest.push(q); if (usedRest.length > 3) usedRest.shift(); return q;
   }
   const settleAt = (q) => { const rc = $('#record')?.getBoundingClientRect(), cx = rc ? rc.left + rc.width / 2 : q.x; M.sit = q.kind === 'side' ? 0 : 1; M.face = q.kind === 'side' ? (q.x < cx ? 1 : -1) : cx >= M.x ? 1 : -1; };
-  async function snooze(g) {
+  async function snooze(g) {      act('snooze');
     const q = reduce ? null : pickRest(); mood('sleepy', 5);
     if (q) { await goTo(q, g, true); settleAt(q); }
     M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; arms([-70, 30], [-110, 30]); await wait(900, g); arms(...REST);
     M.nod = 1; await wait(1600, g); M.nod = 0; M.sleep = 1; if (reduce) show('zZz…', 'sleepy'); return wait(6e5, g);
   }
-  async function lounge(g) {
+  async function lounge(g) {      act('lounge');
     const q = pickRest(); if (!q) return antic(g);
     await goTo(q, g, true); settleAt(q);
     try {
@@ -1615,17 +1664,16 @@ export function initMascot(S, audio, api) {
 
   /* ── rare easter eggs: secret dances, odd little routines, hidden hot-spots ── */
   const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], WORDS = { static: 'konami', neeraj: 'boss', moon: 'moon', flip: 'flip', rock: 'guitar', boo: 'boo', garba: 'garba', shuffle: 'shuffle', salsa: 'salsa', freeze: 'freeze', love: 'hearthands', chef: 'chefkiss', namaste: 'namaste', flex: 'flexpose', pew: 'fingerguns', micdrop: 'micdrop' }, DANCE_WORDS = { garba: 16, shuffle: 17, salsa: 19, freeze: 21 };
-  let eggAt = performance.now() + R(25000, 45000), midnightDone = false, kn = 0, word = '', lastEgg = '';
-  function pickEgg() {
-    const ok = []; if (!reduce) ok.push('moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero', 'garba', 'shuffle', 'salsa', 'freeze', 'hearthands', 'fingerguns', 'chefkiss', 'micdrop', 'namaste', 'flexpose');
-    if (!playing && !S.motor && S.arm.mode === 'parked' && $('#record')) ok.push('mirror');
-    if (!playing) ok.push('boo'); if (playing && beat.mood !== 'chill' && beat.mood !== 'moody') ok.push('guitar');
-    if (new Date().getHours() < 5 && !midnightDone) ok.push('midnight', 'midnight', 'midnight');
-    const pool = ok.filter((n) => n !== lastEgg); const n = pool.length ? pick(pool) : null; lastEgg = n || lastEgg; return n;
+  let eggAt = performance.now() + R(25000, 45000), midnightDone = false, kn = 0, word = '';
+  const eggBag = makeBag(['moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero', 'bow', 'idea', 'belly', ...EMOTES, 'garba', 'shuffle', 'salsa', 'freeze', 'mirror', 'boo', 'guitar']);
+  function pickEgg() {      // every surprise comes round once before any repeats, and only the ones that suit the moment (no guitar in a slow song, no mirror while music plays)
+    if (new Date().getHours() < 5 && !midnightDone && Math.random() < .35) return 'midnight';
+    const can = (n) => (n === 'mirror' ? !playing && !S.motor && S.arm.mode === 'parked' && !!$('#record') : n === 'boo' ? !playing : n === 'guitar' ? playing && beat.mood !== 'chill' && beat.mood !== 'moody' : !reduce);
+    const n = eggBag.next((x) => (can(x) ? 1 : 0)); return can(n) ? n : null;
   }
   async function egg(g, n) {
     pr = true;
-    const goFar = async (min = 180) => { const far = pickSpot(min, 560); if (far && !reduce) await goTo(far, g, true); };
+    const goFar = async (min = 180) => { if (reduce) return; const q = pickStage({ min, ideal: min * 1.35, max: min * 3.2 }); if (q) await goTo(q, g, true); };
     try {
       M.micT = 0; M.dance = 0; M.sway = 0;
       if (n === 'konami') {
@@ -1894,8 +1942,8 @@ export function initMascot(S, audio, api) {
     if (!M.sleep && !drag && M.mode !== 'held' && now - progressAt > 25000) revive('no progress for 25 s');
   }, 1000);
 
-  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
-  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
-  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
+  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home' && s.kind !== 'prop')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
+  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' || s0.kind === 'deck' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
+  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, runAct: (c, n) => { queue.push({ k: 'dbgact', c, n }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get phase() { return phase; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
   return () => { smash.clear(); moves.clear(); chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); glow.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
