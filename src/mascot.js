@@ -209,12 +209,29 @@ export function initMascot(S, audio, api) {
     while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !clear(pts[i], pts[j], rs)) j--; out.push(pts[j]); i = j; }
     return out;
   }
+  const PROP_KINDS = ['plant', 'books', 'headphones', 'mug', 'sketchbook', 'oldbook'];
   function spots(rs) {
     const out = [], add = (x, y, kind) => inV(x, y) && !hit(x, y, rs) && out.push({ x, y, kind });
-    rs.forEach((r) => [.2, .5, .8].forEach((f) => add(r.l + (r.r - r.l) * f, r.t, 'edge')));
-    for (let i = 0; i < 14; i++) add(R(BW + 8, innerWidth - BW - 8), R(BH + 8, innerHeight - 8), 'floor');
-    const sc = $('#scene')?.getBoundingClientRect(); if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
+    rs.forEach((r) => { const kind = PROP_KINDS.includes(r.n) ? 'prop' : r.n === 'deck' ? 'deck' : 'edge'; (kind === 'deck' ? [.2, .5, .8] : [.5]).forEach((f) => add(r.l + (r.r - r.l) * f, r.t, kind)); });
+    for (let i = 0; i < 22; i++) add(R(BW + 8, innerWidth - BW - 8), R(BH + 8, innerHeight - 8), 'floor');
+    const sc = $('#scene')?.getBoundingClientRect(); if (sc) { add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
+      [.15, .3, .7, .85].forEach((fx) => [.08, .16].forEach((fy) => add(sc.left + sc.width * fx, sc.top + sc.height * fy, 'stage')));   // clear stage points (hit() still vetoes anything over deck/text)
+      [.15, .85].forEach((fx) => add(sc.left + sc.width * fx, sc.top + sc.height * .93, 'stage')); }
     return out;
+  }
+  const recentSpots = [];
+  /* a stage spot for performing/wandering: never on the props (books/cup corner was his whole life), not too far, not where he just was */
+  function pickSpot(minD = 110, maxD = 460) {
+    const all = spots(rects()).filter((q) => q.kind !== 'prop');
+    const dist = (q) => Math.hypot(q.x - M.x, q.y - M.y);
+    let pool = all.filter((q) => dist(q) >= minD && dist(q) <= maxD);
+    if (!pool.length) pool = all.filter((q) => dist(q) >= 60);
+    if (!pool.length) pool = all;
+    if (!pool.length) return null;
+    const fresh = pool.filter((q) => recentSpots.every((r) => Math.hypot(q.x - r.x, q.y - r.y) > 110));
+    const t = pick(fresh.length ? fresh : pool);
+    recentSpots.push({ x: t.x, y: t.y }); if (recentSpots.length > 3) recentSpots.shift();
+    return t;
   }
   const goTo = (p, g, jump) => { const path = plan({ x: M.x, y: M.y }, p, rects()); if (!path) return jump ? hop(p.x, p.y, g, 700 + Math.hypot(p.x - M.x, p.y - M.y) * .8) : Promise.reject('x'); return mover((res, rej) => { if (M.go) M.go.rej('x'); M.go = { path, i: 1, res, rej, g, t0: performance.now() }; }); };   // no walkable way (e.g. the deck spans the phone): hop over it
 
@@ -289,6 +306,10 @@ export function initMascot(S, audio, api) {
   };
   const hearts = () => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mn mh', textContent: '♥' }), r = btn.getBoundingClientRect(); e.style.cssText = `left:${r.left + R(r.width * .2, r.width * .8)}px;top:${r.top + 4}px;--dx:${R(-18, 18)}px;--r:${R(-20, 20)}deg`; document.body.append(e); e.onanimationend = () => e.remove(); };
   const DANCES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], MIC_ARM = [104, 33];   // arm patterns live in danceArms(); MIC_ARM holds the mic up beside the mouth. 16 garba, 17 shuffle, 18 moonwalk glide, 19 salsa, 20 DJ scratch, 21 break freeze
+  /* shuffle-bags: every dance/emote/show gets its turn before any repeats (pure random felt like the same 3 moves forever) */
+  const bag = (arr) => { let pool = [], last = null; return () => { if (!pool.length) { pool = [...arr]; for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; } if (pool.length > 1 && pool[pool.length - 1] === last) [pool[0], pool[pool.length - 1]] = [pool[pool.length - 1], pool[0]]; } last = pool.pop(); return last; }; };
+  const nextDance = bag(DANCES), nextEmote = bag(EMOTES), nextShow = bag([...SHOWS, ...EMOTES]);
+  let lastMove = '';   // debug/audit: what perform() chose last
   async function rest(g) {      // a proper breather: walks off, sits, pants, does something calm (no mic, no lip-sync), then bursts back at full energy
     restDue = performance.now() + R(55000, 85000);
     try {
@@ -313,48 +334,49 @@ export function initMascot(S, audio, api) {
         M.ot = .05; arms([-20, 30], [-150, 30]); M.tilt = -8; await wait(1100, g); M.tilt = 8; arms([-150, 30], [-20, 30]); await wait(1100, g);
       }
       M.rest = 0; M.sit = 0; M.nod = 0; M.tilt = 0; M.glad = 1; mood('excited', 2.6); arms([-115, 32], [-65, 32]); if (!reduce) { M.sp = 1; await hop(M.x, M.y, g, 480, 100); }
-      await say(addressVisitor(L('recharged')), 'shout', g, 600); M.dance = pick(DANCES); await wait(900, g);
+      await say(addressVisitor(L('recharged')), 'shout', g, 600); M.dance = nextDance(); await wait(900, g);
     } finally { M.rest = 0; M.sit = 0; M.nod = 0; M.tilt = 0; M.dance = 0; arms(...REST); }
   }
   async function perform(g) {
     M.micT = 0; let last = '', still = 0;
     const bout = performance.now() + R(22000, 38000);     // a bout of full energy, then hand control back to decide(): pranks, easter eggs and rests all live there
     let anchor = { x: M.x, y: M.y, t: performance.now() };
-    const MOV = ['strut', 'micWalk', 'jump', 'micJump', 'strut', 'micWalk'], STL = ['dance', 'micDance', 'bang', 'spin', 'micSway', 'emote'];
+    const MOV = ['strut', 'micWalk', 'strut', 'micWalk', 'jump'], STL = ['dance', 'micDance', 'dance', 'emote', 'show', 'dance', 'emote', 'bang', 'spin', 'micSway'];   // showcase-first: dances/emotes/shows are the act, travel is just how he changes stage
     const TBL = {       // the original moves are all here for every kind of song; the feel of the music only tilts the odds (hype: more jumps, headbangs, air guitar; chill: a little swaying between the dancing)
-      hype: { mv: .8, mov: [...MOV, 'jump', 'micJump'], st: [...STL, 'guitar', 'bang', 'spin', 'show'] },
-      groove: { mv: .7, mov: MOV, st: [...STL, 'show'] },
-      chill: { mv: .62, mov: MOV, st: [...STL, 'sway'] },
-      moody: { mv: .6, mov: MOV, st: [...STL, 'nod', 'sway'] },
+      hype: { mv: .34, mov: [...MOV, 'jump', 'micJump'], st: [...STL, 'guitar', 'bang', 'spin', 'show', 'emote'] },
+      groove: { mv: .28, mov: MOV, st: [...STL, 'show', 'emote'] },
+      chill: { mv: .22, mov: MOV, st: [...STL, 'sway', 'emote'] },
+      moody: { mv: .2, mov: MOV, st: [...STL, 'nod', 'sway', 'emote'] },
     }, isMover = (m) => ['strut', 'micWalk', 'jump', 'micJump', 'travel'].includes(m);
     const calm = () => { M.dance = 0; M.micT = 0; M.sway = 0; arms(...REST); };
     const hopSide = async (range, ms, ah) => { const x = cl(M.x + R(-range, range), BW + 8, innerWidth - BW - 8); await hop(hit(x, M.y, rects()) ? M.x : x, M.y, g, ms, ah); };
     while (playing && performance.now() < bout) {
-      let mv; for (let n = 0; n < 6; n++) { const tb = TBL[beat.mood] || TBL.groove; mv = reduce ? pick(['micSway', 'dance', 'emote']) : (still >= 1 || Math.random() < tb.mv) ? pick(tb.mov) : pick(tb.st); if (mv !== last) break; }
+      let mv; for (let n = 0; n < 6; n++) { const tb = TBL[beat.mood] || TBL.groove; mv = reduce ? pick(['micSway', 'dance', 'emote', 'dance']) : (still >= 3 || Math.random() < tb.mv) ? pick(tb.mov) : pick(tb.st); if (mv !== last) break; }   // showcase moves chain; a mover only after 3 stills or on the (now small) mover roll
       still = isMover(mv) ? 0 : still + 1; last = mv;
       const nowT = performance.now(); if (Math.hypot(M.x - anchor.x, M.y - anchor.y) > 60) anchor = { x: M.x, y: M.y, t: nowT };
-      else if (!reduce && nowT - anchor.t > 6000) { mv = 'travel'; still = 0; }       // anti-stuck: never stand on one spot for more than ~6s while performing     // never two still moves in a row, never the same move twice
+      else if (!reduce && nowT - anchor.t > 14000) { mv = 'travel'; still = 0; }       // anti-stuck only: dancing in place is the show, not being stuck
+      lastMove = mv; if (!isMover(mv)) anchor = { x: M.x, y: M.y, t: performance.now() };   // a showcase resets the anti-stuck clock
       mood(musicMood(), 2.4);
       try {
         if (mv === 'travel') {
-          M.micT = Math.random() < .5 ? 1 : 0; M.dance = pick(DANCES); mood('excited', 2);
-          const far = spots(rects()).filter((q) => Math.hypot(q.x - M.x, q.y - M.y) > 170);
-          if (far.length) await goTo(pick(far), g, true); else await hopSide(220, 700, 90);
+          M.micT = Math.random() < .5 ? 1 : 0; M.dance = nextDance(); mood('excited', 2);
+          const far = pickSpot(170, 520);
+          if (far) await goTo(far, g, true); else await hopSide(220, 700, 90);
           anchor = { x: M.x, y: M.y, t: performance.now() };
         } else if (mv === 'strut' || mv === 'micWalk') {
           if (mv === 'micWalk') M.micT = 1;
-          M.dance = mv === 'strut' || Math.random() < .6 ? pick(DANCES) : 0;
-          const sp = spots(rects()), far = sp.filter((q) => Math.hypot(q.x - M.x, q.y - M.y) > 120); if (sp.length) await goTo(pick(far.length ? far : sp), g, true); else await wait(1500, g);
+          M.dance = mv === 'strut' || Math.random() < .6 ? nextDance() : 0;
+          const sp = pickSpot(120, 420); if (sp) await goTo(sp, g, true); else await wait(1500, g);
         } else if (mv === 'jump' || mv === 'micJump') {
           if (mv === 'micJump') M.micT = 1;
-          for (let i = 0; i < 3 && playing; i++) { arms([-115, 32], [-65, 32]); if (i === 1 && !reduce) M.sp = 1; await hopSide(110, 520, R(55, 115)); await wait(60, g); }
+          for (let i = 0; i < 2 && playing; i++) { arms([-115, 32], [-65, 32]); if (i === 1 && !reduce) M.sp = 1; await hopSide(110, 520, R(55, 115)); await wait(60, g); }
         } else if (mv === 'dance' || mv === 'micDance') {
           if (mv === 'micDance') M.micT = 1;
-          for (let i = 0; i < 2 && playing; i++) { M.dance = pick(DANCES); if (i && !reduce) M.sp = 1; await wait(R(1500, 2300), g); }
+          for (let i = 0; i < 2 && playing; i++) { M.dance = nextDance(); if (i && !reduce) M.sp = 1; await wait(R(1800, 2600), g); }
         } else if (mv === 'bang') {
           M.dance = 4; await wait(R(2000, 3000), g); if (!reduce) { M.dance = pick([6, 9]); await wait(1300, g); }
         } else if (mv === 'spin') {
-          M.dance = pick(DANCES); for (let i = 0; i < 3 && playing; i++) { M.sp = 1; await wait(950, g); }
+          M.dance = nextDance(); for (let i = 0; i < 3 && playing; i++) { M.sp = 1; await wait(950, g); }
         } else if (mv === 'guitar') {
           M.dance = 10; mood('hyped', 2.4); if (Math.random() < .5) chirp('guitar', 'shout', 1500); await wait(R(3600, 5600), g);
         } else if (mv === 'sway') {
@@ -365,8 +387,10 @@ export function initMascot(S, audio, api) {
           M.micT = 1; M.sway = 1;
           if (reduce) await wait(2500, g); else for (let i = 0; i < 3 && playing; i++) { await hopSide(70, 420, 18); await wait(R(150, 450), g); }
         } else if (mv === 'show') {
-          await moves.run(pick(reduce ? EMOTES : [...SHOWS, ...EMOTES]), g);
-        } else {        // emotes: short, readable, always with a body in motion
+          await moves.run(reduce ? nextEmote() : nextShow(), g);
+        } else if (!reduce && Math.random() < .65) {        // the exclusive emotes are part of the act now, not typed-only secrets
+          await moves.run(nextEmote(), g);
+        } else {        // quick arm emotes: short, readable, always with a body in motion
           const e = pick(['heart', 'wave', 'flex', 'cheer', 'clap', 'point']);
           if (e === 'heart') { mood('shy', 2); arms([-35, 24], [-145, 24]); for (let i = 0; i < 6 && playing; i++) { hearts(); await wait(330, g); } }
           else if (e === 'wave') { mood('happy', 2); for (let i = 0; i < 8 && playing; i++) { arms([-100 + (i % 2) * 34, 34], null); await wait(190, g); } }
@@ -1235,14 +1259,15 @@ export function initMascot(S, audio, api) {
   }
   on(bub.querySelector('.mtx'), 'click', () => { if (writingDoodle) hide(); else if (!tourOn && !curious) interrupt(); });   // tap a bubble to dismiss it
   async function antic(g) {
-    const k = pick(reduce ? ['look', 'chat', 'yawn', 'stretch'] : ['look', 'look', 'chat', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud', 'emote', 'emote']);
+    const k = pick(reduce ? ['look', 'chat', 'yawn', 'stretch'] : ['look', 'chat', 'yawn', 'stretch', 'hum', 'spin', 'spin', 'dance', 'dance', 'dance', 'hiccup', 'sneeze', 'scratch', 'shiver', 'tilt', 'proud', 'emote', 'emote', 'emote', 'show']);
     if (k === 'look') { mood('curious', 2.6); M.tgt = { x: R(0, innerWidth), y: R(0, innerHeight) }; await wait(R(1400, 2600), g); M.tgt = null; }
     else if (k === 'stretch') { mood('happy', 1.8); arms([-70, 30], [-110, 30]); await wait(1300, g); arms(...REST); }
     else if (k === 'yawn') { mood('sleepy', 2.4); M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; }
     else if (k === 'spin' && !reduce) { mood('happy', 1.6); M.sp = 1; await wait(1000, g); }
     else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); await say(L('chat'), 'say', g); }
-    else if (k === 'dance') { mood('happy', 3.4); M.dance = pick([1, 2, 3, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]); await wait(3200, g); M.dance = 0; }
-    else if (k === 'emote') await moves.run(pick(EMOTES), g);
+    else if (k === 'dance') { mood('happy', 3.4); M.dance = nextDance(); await wait(3200, g); M.dance = 0; }
+    else if (k === 'emote') await moves.run(nextEmote(), g);
+    else if (k === 'show') await moves.run(nextShow(), g);
     else if (k === 'hiccup') { for (let i = 0; i < 2; i++) { M.sq = .55; await hop(M.x, M.y, g, 300, 14); blurt('hic!', 'say', 900); await wait(900, g); } }
     else if (k === 'sneeze') { mood('surprised', 1.2); arms([-70, 26], [-110, 26]); await wait(700, g); M.sq = .8; M.rot = 14; blurt('…ah… ACHOO!', 'shout', 1500); await wait(1500, g); }
     else if (k === 'scratch') { mood('happy', 2.2); arms(null, [-125, 30]); for (let i = 0; i < 6; i++) { M.Rm.ta = -125 + (i % 2) * 18; await wait(260, g); } }
@@ -1250,13 +1275,13 @@ export function initMascot(S, audio, api) {
     else if (k === 'tilt') { mood('curious', 2.4); M.tilt = pick([-12, 12]); await wait(2000, g); M.tilt = 0; }
     else if (k === 'proud') { mood('smug', 2.6); arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); }
     else await say(L('sing'), 'think', g, 900);
-    await wait(R(2200, 4600), g);
+    await wait(R(1200, 2600), g);
   }
   async function wander(g) {
-    if (!reduce && Math.random() < .14) return shove(g);
-    if (!reduce && Math.random() < .08) return lounge(g);
-    const rs = rects(), sp = spots(rs); if (!sp.length || reduce) { await antic(g); return; }
-    const home = sp.find((s) => s.kind === 'home'), t = home && Math.random() < .2 ? home : pick(sp);
+    if (!reduce && Math.random() < .08) return shove(g);
+    if (!reduce && Math.random() < .05) return lounge(g);
+    if (reduce) { await antic(g); return; }
+    const t = pickSpot(90, 420); if (!t) { await antic(g); return; }
     await goTo(t, g, true); M.sit = t.kind === 'edge' ? 1 : 0;      // no walkable path (boxed in by deck/text)? hop out instead of failing silently forever
     for (let i = 0, n = 1 + ((R(0, 2)) | 0); i < n; i++) await antic(g);
   }
@@ -1305,7 +1330,7 @@ export function initMascot(S, audio, api) {
     else if (a.k === 'poke') { const s = nearTo(a.x, a.y, 0); if (s && Math.hypot(s.x - a.x, s.y - BH * .5 - a.y) < 110) { await goTo(s, g, true); M.face = a.x >= M.x ? 1 : -1; reach(a.x, a.y, 50); M.tgt = { x: a.x, y: a.y }; mood('curious', 2); await say(addressVisitor(L('touch')), 'say', g, 1000); } else { M.tgt = { x: a.x, y: a.y }; mood('curious', 1.6); await wait(1600, g); } }     // too far to reach: just look at it
   }
   async function vibe(g, ms = 2400) {      // a panel or the tour chip is open: keep dancing in place (no walking over the UI), never freeze
-    try { M.micT = Math.random() < .5 ? 1 : 0; M.dance = pick(DANCES); mood('happy', 2); await wait(ms, g); } finally { M.dance = 0; M.micT = 0; arms(...REST); }
+    try { M.micT = Math.random() < .5 ? 1 : 0; M.dance = nextDance(); mood('happy', 2); await wait(ms, g); } finally { M.dance = 0; M.micT = 0; arms(...REST); }
   }
   async function decide(g) {
     while (M.mode !== 'walk') await wait(140, g);
@@ -1339,7 +1364,7 @@ export function initMascot(S, audio, api) {
       reaskDone = true; nameSkipped = false; mood('curious', 2); await say('psst… i never got your name. tell me, and i’ll write it in chalk for you.', 'say', g, 800); openNamePanel(); return;
     }
     if (!reduce && now > eggAt && now - born > 25000 && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep && namePanel.hidden && !chipExp) {     // a rare easter egg, every few minutes at most
-      eggAt = now + R(50000, 110000); const n = pickEgg(); if (n) return egg(g, n);
+      eggAt = now + R(45000, 90000); const n = pickEgg(); if (n) return egg(g, n);
     }
     if (!playing && quiet > 30000) return snooze(g);        // walks to a cosy spot, yawns, nods off, then sleeps until touched
     if (!reduce && now > prankAt && (playing || quiet > 3500) && (playing || quiet < 26000) && now - born > 18000 && !M.petting) { prankAt = now + R(22000, 48000); return playing ? prank(g) : Math.random() < .5 && !S.motor && S.arm.mode === 'parked' ? inspect(g) : ride(g); }
@@ -1590,17 +1615,17 @@ export function initMascot(S, audio, api) {
 
   /* ── rare easter eggs: secret dances, odd little routines, hidden hot-spots ── */
   const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], WORDS = { static: 'konami', neeraj: 'boss', moon: 'moon', flip: 'flip', rock: 'guitar', boo: 'boo', garba: 'garba', shuffle: 'shuffle', salsa: 'salsa', freeze: 'freeze', love: 'hearthands', chef: 'chefkiss', namaste: 'namaste', flex: 'flexpose', pew: 'fingerguns', micdrop: 'micdrop' }, DANCE_WORDS = { garba: 16, shuffle: 17, salsa: 19, freeze: 21 };
-  let eggAt = performance.now() + R(35000, 70000), midnightDone = false, kn = 0, word = '';
+  let eggAt = performance.now() + R(25000, 45000), midnightDone = false, kn = 0, word = '', lastEgg = '';
   function pickEgg() {
-    const ok = []; if (!reduce) ok.push('moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero');
+    const ok = []; if (!reduce) ok.push('moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero', 'garba', 'shuffle', 'salsa', 'freeze', 'hearthands', 'fingerguns', 'chefkiss', 'micdrop', 'namaste', 'flexpose');
     if (!playing && !S.motor && S.arm.mode === 'parked' && $('#record')) ok.push('mirror');
     if (!playing) ok.push('boo'); if (playing && beat.mood !== 'chill' && beat.mood !== 'moody') ok.push('guitar');
     if (new Date().getHours() < 5 && !midnightDone) ok.push('midnight', 'midnight', 'midnight');
-    return ok.length ? pick(ok) : null;
+    const pool = ok.filter((n) => n !== lastEgg); const n = pool.length ? pick(pool) : null; lastEgg = n || lastEgg; return n;
   }
   async function egg(g, n) {
     pr = true;
-    const goFar = async (min = 180) => { const far = spots(rects()).filter((q) => Math.hypot(q.x - M.x, q.y - M.y) > min); if (far.length && !reduce) await goTo(pick(far), g, true); };
+    const goFar = async (min = 180) => { const far = pickSpot(min, 560); if (far && !reduce) await goTo(far, g, true); };
     try {
       M.micT = 0; M.dance = 0; M.sway = 0;
       if (n === 'konami') {
@@ -1871,6 +1896,6 @@ export function initMascot(S, audio, api) {
 
   measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
   M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
-  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
+  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
   return () => { smash.clear(); moves.clear(); chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); glow.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
