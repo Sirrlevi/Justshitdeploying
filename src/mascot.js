@@ -211,9 +211,10 @@ export function initMascot(S, audio, api) {
     while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !clear(pts[i], pts[j], rs)) j--; out.push(pts[j]); i = j; }
     return out;
   }
+  const PROP_KINDS = ['plant', 'books', 'headphones', 'mug', 'sketchbook', 'oldbook'];
   function spots(rs) {
     const out = [], add = (x, y, kind) => inV(x, y) && !hit(x, y, rs) && out.push({ x, y, kind });
-    rs.forEach((r) => [.2, .5, .8].forEach((f) => add(r.l + (r.r - r.l) * f, r.t, 'edge')));
+    rs.forEach((r) => { const kind = PROP_KINDS.includes(r.n) ? 'prop' : r.n === 'deck' ? 'deck' : 'edge'; (kind === 'prop' ? [.5] : [.2, .5, .8]).forEach((f) => add(r.l + (r.r - r.l) * f, r.t, kind)); });
     /* open floor is a jittered grid, so there are plenty of places to go however crowded the page is (a phone has very few free spots, and a random
        scatter left it with two or three: he kept hopping between the same ones) */
     const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95);
@@ -230,12 +231,12 @@ export function initMascot(S, audio, api) {
     for (let i = 0; i < qu.length; i++) { const [x, y] = qu[i]; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const nx = x + dx, ny = y + dy; if ((dx || dy) && nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[id(nx, ny)] && free(nx, ny)) { seen[id(nx, ny)] = 1; qu.push([nx, ny]); } } }
     return (to) => { const cx = cl((to.x / C) | 0, 0, cols - 1), cy = cl((to.y / C) | 0, 0, rows - 1); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const nx = cx + dx, ny = cy + dy; if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && seen[id(nx, ny)]) return true; } return false; };
   }
-  let leapAt = performance.now() + R(30000, 60000); const stageHist = [];
+  let leapAt = performance.now() + R(14000, 28000); const stageHist = [];
   /* Somewhere new, a stroll away, on foot whenever there is a way (mascot-variety.js scores the places). A part of the page he cannot walk to (on a phone the
      turntable fills the width, so the top and the bottom are separate) is a leap, which is only allowed now and then: it used to be every other move. */
   function pickStage(o = {}) {
     const rs = rects(), can = walkable({ x: M.x, y: M.y }, rs), now = performance.now(), k = cl(BW / 29, .8, 1.4);
-    const cands = spots(rs).map((q) => ({ ...q, walk: can(q) })), stuck = !cands.some((q) => q.walk && Math.hypot(q.x - M.x, q.y - M.y) > 80 * k);
+    const cands = spots(rs).filter((q) => q.kind !== 'prop').map((q) => ({ ...q, walk: can(q) })), stuck = !cands.some((q) => q.walk && Math.hypot(q.x - M.x, q.y - M.y) > 80 * k);
     const q = chooseSpot(cands, { from: { x: M.x, y: M.y }, hist: stageHist, vw: innerWidth, vh: innerHeight, leap: (!!o.leap && now >= leapAt) || stuck, min: (o.min ?? 110) * k, ideal: (o.ideal ?? 240) * k, max: (o.max ?? 520) * k });
     if (!q) return null; if (!q.walk) leapAt = now + R(40000, 75000);
     stageHist.unshift({ x: q.x, y: q.y, kind: q.kind }); stageHist.length = Math.min(stageHist.length, 8); return q;
@@ -415,6 +416,7 @@ export function initMascot(S, audio, api) {
     else { M.micT = style === 'mic' ? 1 : 0; M.dance = style === 'mic' && Math.random() < .5 ? 0 : nextDance(); mood('excited', 2); }
     try { await goTo(q, g, true); } finally { M.moon = false; }
   }
+  let lastMove = '';      // debug/audit: the kind of act the programme chose last
   async function perform(g) {
     M.micT = 0; M.sit = 0; let last = '', last2 = '', lastStroll = performance.now() - 4000;
     const bout = performance.now() + R(24000, 40000);     // a bout of full energy, then hand control back to decide(): pranks, easter eggs and rests all live there
@@ -429,7 +431,7 @@ export function initMascot(S, audio, api) {
         if (cat === last && cat === last2) cat = cats.next();                                   // never the same kind of thing three times running
         if (t0 - anchor.t > 17000) cat = 'travel';                                              // and never rooted to one spot for ages
       }
-      mood(musicMood(), 2.4); last2 = last; last = cat;
+      mood(musicMood(), 2.4); last2 = last; last = cat; lastMove = cat;
       try {
         if (cat === 'dance') await danceAct(g);
         else if (cat === 'combo') await comboAct(g);
@@ -1315,15 +1317,15 @@ export function initMascot(S, audio, api) {
     else if (k === 'tilt') { mood('curious', 2.4); M.tilt = pick([-12, 12]); await wait(2000, g); M.tilt = 0; }
     else if (k === 'proud') { mood('smug', 2.6); arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); }
     else await say(L('sing'), 'think', g, 900);
-    await wait(R(2200, 4600), g);
+    await wait(R(1200, 2600), g);
   }
   async function wander(g) {
-    if (!reduce && Math.random() < .14) return shove(g);
-    if (!reduce && Math.random() < .08) return lounge(g);
+    if (!reduce && Math.random() < .08) return shove(g);
+    if (!reduce && Math.random() < .05) return lounge(g);
     const t = reduce ? null : pickStage({ leap: true }); if (!t) { await antic(g); return; }
     act('wander', t.kind + (t.walk ? '' : ':leap'));
     if (t.walk) await goTo(t, g, true); else await leapTo(t, g);      // (a part of the page he cannot walk to is a rare leap; boxed in with no way out, the hop in goTo still gets him out)
-    M.sit = t.kind === 'edge' ? 1 : 0;
+    M.sit = t.kind === 'edge' || t.kind === 'deck' ? 1 : 0;
     for (let i = 0, n = 1 + ((R(0, 2)) | 0); i < n; i++) await antic(g);
   }
   async function run(a, g) {
@@ -1662,7 +1664,7 @@ export function initMascot(S, audio, api) {
 
   /* ── rare easter eggs: secret dances, odd little routines, hidden hot-spots ── */
   const KON = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], WORDS = { static: 'konami', neeraj: 'boss', moon: 'moon', flip: 'flip', rock: 'guitar', boo: 'boo', garba: 'garba', shuffle: 'shuffle', salsa: 'salsa', freeze: 'freeze', love: 'hearthands', chef: 'chefkiss', namaste: 'namaste', flex: 'flexpose', pew: 'fingerguns', micdrop: 'micdrop' }, DANCE_WORDS = { garba: 16, shuffle: 17, salsa: 19, freeze: 21 };
-  let eggAt = performance.now() + R(35000, 70000), midnightDone = false, kn = 0, word = '';
+  let eggAt = performance.now() + R(25000, 45000), midnightDone = false, kn = 0, word = '';
   const eggBag = makeBag(['moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero', 'bow', 'idea', 'belly', ...EMOTES, 'garba', 'shuffle', 'salsa', 'freeze', 'mirror', 'boo', 'guitar']);
   function pickEgg() {      // every surprise comes round once before any repeats, and only the ones that suit the moment (no guitar in a slow song, no mirror while music plays)
     if (new Date().getHours() < 5 && !midnightDone && Math.random() < .35) return 'midnight';
@@ -1940,8 +1942,8 @@ export function initMascot(S, audio, api) {
     if (!M.sleep && !drag && M.mode !== 'held' && now - progressAt > 25000) revive('no progress for 25 s');
   }, 1000);
 
-  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
-  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
-  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, runAct: (c, n) => { queue.push({ k: 'dbgact', c, n }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get phase() { return phase; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
+  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home' && s.kind !== 'prop')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
+  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' || s0.kind === 'deck' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
+  if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, runAct: (c, n) => { queue.push({ k: 'dbgact', c, n }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get phase() { return phase; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
   return () => { smash.clear(); moves.clear(); chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); glow.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
