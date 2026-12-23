@@ -558,6 +558,16 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
         ball(off(c, 0, -5, 0), 13.4, 5, 13.4, WAL, { gloss: .85 });
         ball(off(c, 0, 13.5, 0), 10.5, 3, 10.5, [.23, .13, .07], { gloss: .95, tight: 50 });
         arc('propA', off(c, 12, 7), off(c, 23, 0), off(c, 12, -8), 3, CREAM, { gloss: .9 });
+      } else if (kind === 'bottle') {
+        const d = norm([F * .58, .82, .12]), ang = Math.atan2(d[1], d[0]) - Math.PI / 2, c = add(HR, mul(d, 20 * kk)), at = (t) => add(c, mul(d, t * kk));
+        ball(c, 13, 22, 13, [.62, .78, .88], { gloss: 1, tight: 52 }, ang);                               // pale blue bottle, bottom tipped up
+        ball(at(5), 11.4, 16, 11.4, [.30, .55, .78], { gloss: .95, tight: 48 }, ang);                     // the water inside
+        ball(at(1), 13.4, 7, 13.4, CREAM, { gloss: .85 }, ang);                                           // label band
+        ball(at(-19), 9.5, 8, 9.5, [.62, .78, .88], { gloss: 1, tight: 52 }, ang);                       // shoulder, down toward the mouth
+        ball(at(-26), 5.4, 7, 5.4, [.55, .72, .84], { gloss: 1, tight: 52 }, ang);                       // neck
+        ball(at(-32), 6, 4, 6, BRASS, { gloss: .95, metal: .8 }, ang);                                    // brass ring at his lips
+        tube('propA', add(at(16), [-7 * kk, 0, 9 * kk]), add(at(-14), [-5 * kk, 0, 9 * kk]), 1.2, [.95, .98, 1], { gloss: 1 });   // glass highlight
+        for (let i = 0; i < 3; i++) { const bt = 14 - ((S.t * 10 + i * 9) % 26); ball(add(at(bt), [Math.sin(S.t * 7 + i * 2.1) * 3.5 * kk, 0, 10 * kk]), 2, 2, 1.4, [.9, .96, 1], { gloss: 1 }); }   // glug bubbles rising to the neck
       } else if (kind === 'cap') {
         ball(xf(body, [0, 40, 8]), 30, 16, 28, WAL, { gloss: .8, tight: 36 });
         ball(xf(body, [0, 33, 34]), 21, 4, 17, WALD, { gloss: .8 });
