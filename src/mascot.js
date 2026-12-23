@@ -171,7 +171,7 @@ export function initMascot(S, audio, api) {
   }
   const num = (el, a) => +el.getAttribute(a);
   let size = 72, BW = 29, BH = 63, gen = 0, alive = true, playing = false, idleAt = performance.now(), T0 = 0, B = null, ht = 0, noteT = 0, told = new Set(), queue = [], lastIdx = S.rec.index, needleT = 0, tapN = 0, welcomed = false, tourT = performance.now() + 9000, mx = -1, my = -1;
-  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0,
+  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, prop: null, propShown: null, propK: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0,
     L: { a: 102, l: 22, ta: 102, tl: 22 }, Rm: { a: 78, l: 22, ta: 78, tl: 22 } };
   Object.assign(M, { pose: null, ft: null, exact: 0, dph: 0, vel: 0, lean: 0, lookS: 0, sx: 0, sy: 0, sacc: 1, air: 0, moon: false, flip: null, gs: null, gAuto: 0, gside: 0, bdir: 1, idea: 0 });
   const beat = new BeatTracker();
@@ -321,6 +321,7 @@ export function initMascot(S, audio, api) {
   };
   const hearts = () => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mn mh', textContent: '♥' }), r = btn.getBoundingClientRect(); e.style.cssText = `left:${r.left + R(r.width * .2, r.width * .8)}px;top:${r.top + 4}px;--dx:${R(-18, 18)}px;--r:${R(-20, 20)}deg`; document.body.append(e); e.onanimationend = () => e.remove(); };
   const DANCES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], MIC_ARM = [104, 33];   // arm patterns live in danceArms(); MIC_ARM holds the mic up beside the mouth. 16 garba, 17 shuffle, 18 moonwalk glide, 19 salsa, 20 DJ scratch, 21 break freeze
+  const DANCE_PROP = { 4: 'drumsticks', 7: 'vinyl', 10: 'guitar', 12: 'shades', 13: 'dandiya', 16: 'dandiya', 19: 'maracas', 20: 'headphones' };   // dances that come with a real held prop, mic-style
   async function rest(g) {      act('rest');      // a proper breather: walks off, sits, pants, does something calm (no mic, no lip-sync), then bursts back at full energy
     restDue = performance.now() + R(55000, 85000);
     try {
@@ -333,7 +334,7 @@ export function initMascot(S, audio, api) {
       const endAt = performance.now() + R(5500, 8500), v = pick(['fan', 'sip', 'listen', 'stretch']);
       if (v === 'fan') { for (let i = 0; i < 40 && playing && performance.now() < endAt; i++) { arms(null, [-125 + (i % 2) * 30, 30]); await wait(220, g); } }
       else if (v === 'sip') {
-        M.rest = 3; M.ot = .05; M.wt = .5; arms(null, [-120, 26]); await say('glug glug glug…', 'think', g, 1300);
+        M.rest = 3; M.ot = .05; M.wt = .5; M.prop = 'mug'; arms(null, [-120, 26]); await say('glug glug glug…', 'think', g, 1300); M.prop = null;
         M.rest = 1; arms(null, [102, 22]); mood('happy', 1.6); await say('ahh. that hit the spot.', 'say', g, 700);
       }
       else if (v === 'listen') {
@@ -371,9 +372,9 @@ export function initMascot(S, audio, api) {
   }, catBags = {};
   const singing = () => (Math.random() < .3 ? 1 : 0);
   async function inlineEmote(e, g) {      // short, readable, always with a body in motion
-    if (e === 'heart') { mood('shy', 2); arms([-35, 24], [-145, 24]); for (let i = 0; i < 6; i++) { hearts(); await wait(330, g); } }
+    if (e === 'heart') { mood('shy', 2); M.prop = 'rose'; arms([-35, 24], [-145, 24]); for (let i = 0; i < 6; i++) { hearts(); await wait(330, g); } M.prop = null; }
     else if (e === 'wave') { mood('happy', 2); for (let i = 0; i < 8; i++) { arms([-100 + (i % 2) * 34, 34], null); await wait(190, g); } }
-    else if (e === 'flex') { mood('smug', 2.4); arms([-25, 24], [-155, 24]); await wait(1100, g); arms([-155, 24], [-25, 24]); await wait(900, g); }
+    else if (e === 'flex') { mood('smug', 2.4); M.prop = 'dumbbells'; arms([-25, 24], [-155, 24]); await wait(1100, g); arms([-155, 24], [-25, 24]); await wait(900, g); M.prop = null; }
     else if (e === 'cheer') { mood('excited', 2); arms([-115, 32], [-65, 32]); for (let i = 0; i < 2; i++) { notes(); await hop(M.x, M.y, g, 480, 90); } }
     else if (e === 'clap') { for (let i = 0; i < 10; i++) { arms(i % 2 ? [150, 26] : [0, 38], i % 2 ? [30, 26] : [180, 38]); if (i % 3 === 0) notes(); await wait(170, g); } }
     else { mood('excited', 2); const tx = R(0, innerWidth), ty = R(0, innerHeight); M.tgt = { x: tx, y: ty }; reach(tx, ty, 50); await wait(1300, g); M.tgt = null; }
@@ -382,8 +383,8 @@ export function initMascot(S, audio, api) {
   async function doShow(n, g) { if (n === 'flip' || n === 'moon') await egg(g, n); else await moves.run(n, g); }
   async function finale(g, only) {      // a pose to land a routine on
     const k = only || pick(['tada', 'flex', 'bow']);
-    if (k === 'tada') { mood('excited', 1.6); arms([-115, 32], [-65, 32]); M.sq = .45; if (!reduce) await hop(M.x, M.y, g, 460, 80); hearts(); notes(); await wait(450, g); }
-    else if (k === 'flex') { mood('smug', 2); arms([-25, 24], [-155, 24]); M.sq = .25; await wait(950, g); }
+    if (k === 'tada') { mood('excited', 1.6); M.prop = 'trophy'; arms([-115, 32], [-65, 32]); M.sq = .45; if (!reduce) await hop(M.x, M.y, g, 460, 80); hearts(); notes(); await wait(450, g); M.prop = null; }
+    else if (k === 'flex') { mood('smug', 2); M.prop = 'dumbbells'; arms([-25, 24], [-155, 24]); M.sq = .25; await wait(950, g); M.prop = null; }
     else { mood('happy', 2); arms([-40, 26], [-140, 26]); M.tilt = 22 * M.face; await wait(800, g); M.tilt = 0; }
   }
   async function danceAct(g, only) {      // one or two dances, long enough to be recognised, sometimes with a spin to finish
@@ -421,7 +422,7 @@ export function initMascot(S, audio, api) {
     M.micT = 0; M.sit = 0; let last = '', last2 = '', lastStroll = performance.now() - 4000;
     const bout = performance.now() + R(24000, 40000);     // a bout of full energy, then hand control back to decide(): pranks, easter eggs and rests all live there
     let anchor = { x: M.x, y: M.y, t: performance.now() };
-    const calm = () => { M.dance = 0; M.micT = 0; M.sway = 0; M.nod = 0; M.tilt = 0; M.sit = 0; M.moon = false; arms(...REST); };
+    const calm = () => { M.dance = 0; M.micT = 0; M.prop = null; M.sway = 0; M.nod = 0; M.tilt = 0; M.sit = 0; M.moon = false; arms(...REST); };
     while (playing && performance.now() < bout) {
       const t0 = performance.now(); if (Math.hypot(M.x - anchor.x, M.y - anchor.y) > 60) anchor = { x: M.x, y: M.y, t: t0 };
       const cats = (catBags[beat.mood] = catBags[beat.mood] || makeBag(CATS[beat.mood] || CATS.groove));
@@ -448,7 +449,7 @@ export function initMascot(S, audio, api) {
   let tourOn = false, tourStop = false, pr = false, prankAt = performance.now() + 20000, pokeAt = 0, born = performance.now(), drag = null, lastHit = '', chipExp = 0, chipP = { x: -9, y: -9 }, chipPinned = false;
   let torchAim = null, torchLit = false, torchInProgress = false, torchStartedAt = 0, torchTries = 0, torchBackoff = 0, torchGuard = 0, chalkAim = null, doodleFadeTimer = 0, doodleHideTimer = 0;
   const torchBusy = () => torchInProgress || !!torchAim;      // the torch and the mic share the same hand: never both
-  const micHeld = () => !!M.micT && !torchBusy(), isSinging = () => micHeld() && M.mic > .3;
+  const micHeld = () => !!M.micT && !torchBusy() && !M.prop && !DANCE_PROP[M.dance], isSinging = () => micHeld() && M.mic > .3;   // a held prop owns the paws; the mic waits its turn
   const PROPS = [['plant', 0, 0, 165, 250], ['books', 750, 0, 941, 290], ['headphones', 0, 960, 62, 1370], ['mug', 872, 1180, 941, 1400], ['sketchbook', 0, 1470, 165, 1672], ['oldbook', 835, 1550, 941, 1672]];
   const props = () => { const sc = $('#scene')?.getBoundingClientRect(); if (!sc) return []; const u = sc.width / 941; return PROPS.map(([n, l, t, r, b]) => ({ n, l: sc.left + l * u, t: sc.top + t * u, r: sc.left + r * u, b: sc.top + b * u })); };
   const nearTo = (tx, ty, w = 0) => { const rs = rects(), c = spots(rs); for (const k of [w / 2 + 50, w / 2 + 90, w / 2 + 130]) for (let a = 0; a < 360; a += 20) { const x = tx + Math.cos((a * Math.PI) / 180) * k, y = ty + Math.sin((a * Math.PI) / 180) * k * .8 + BH * .5; if (inV(x, y) && !hit(x, y, rs)) c.push({ x, y }); } c.sort((a, b) => Math.hypot(a.x - tx, a.y - BH * .5 - ty) - Math.hypot(b.x - tx, b.y - BH * .5 - ty)); return c[0]; };
@@ -722,7 +723,7 @@ export function initMascot(S, audio, api) {
   const moves = createMoves({      // set-pieces and one-shot emotes (cartwheel, slide, hero landing, kiss, shrug ...)
     M, reduce, size: () => size, dims: () => ({ BW, BH }), gen: () => gen, wait, hop: (...a) => hop(...a), dust: (p) => dust(p), blocked: (x, y) => hit(x, y, rects()),
     arms: (l, r) => arms(l, r), feetRoot: (l, r) => { M.ft = l || r ? { l: l || null, r: r || null } : null; }, exact: (v) => { M.exact = v ? 1 : 0; },
-    mood: (...a) => mood(...a), notes: () => notes(), hearts: () => hearts(), steam: (n) => steam(n),
+    mood: (...a) => mood(...a), notes: () => notes(), hearts: () => hearts(), steam: (n) => steam(n), prop: (kind) => { M.prop = kind; }, mic: (on) => { M.micT = on ? 1 : 0; },
   });
   let lastSmash = '', smashCount = 0, rageLog = [];
   async function smashIt(g, name) {      // wreck the speech card he just shouted, with a different move every time
@@ -1306,7 +1307,7 @@ export function initMascot(S, audio, api) {
     else if (k === 'stretch') { mood('happy', 1.8); arms([-70, 30], [-110, 30]); await wait(1300, g); arms(...REST); }
     else if (k === 'yawn') { mood('sleepy', 2.4); M.ot = 1; M.wt = .3; await wait(1500, g); M.ot = 0; }
     else if (k === 'spin' && !reduce) { mood('happy', 1.6); M.sp = 1; await wait(1000, g); }
-    else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); await say(L('chat'), 'say', g); }
+    else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); M.prop = 'book'; arms([38, 34], [142, 34]); await say(L('chat'), 'say', g); M.prop = null; }
     else if (k === 'dance') { mood('happy', 3.4); const d = nextDance(); act('dance', d); M.dance = d; await wait(R(3000, 4200), g); M.dance = 0; }
     else if (k === 'emote') { const e = nextEmote(); act('emote', e); await doEmote(e, g); }
     else if (k === 'show') { const n = showBag.next(); act('show', n); await doShow(n, g); }
@@ -1315,7 +1316,7 @@ export function initMascot(S, audio, api) {
     else if (k === 'scratch') { mood('happy', 2.2); arms(null, [-125, 30]); for (let i = 0; i < 6; i++) { M.Rm.ta = -125 + (i % 2) * 18; await wait(260, g); } }
     else if (k === 'shiver') { mood('sad', 2); M.shake = 1.4; blurt('brr. cold desk.', 'think', 1600); await wait(1600, g); }
     else if (k === 'tilt') { mood('curious', 2.4); M.tilt = pick([-12, 12]); await wait(2000, g); M.tilt = 0; }
-    else if (k === 'proud') { mood('smug', 2.6); arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); }
+    else if (k === 'proud') { mood('smug', 2.6); M.prop = 'shades'; arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); M.prop = null; }
     else await say(L('sing'), 'think', g, 900);
     await wait(R(1200, 2600), g);
   }
@@ -1774,7 +1775,10 @@ export function initMascot(S, audio, api) {
     } else if (tb && !B) { M.ot = .06; M.wt = .5; }     // holding the torch: mouth stays shut, no lip-sync
     M.o += (M.ot - M.o) * (1 - Math.pow(1e-4, dt)); M.w += (M.wt - M.w) * k; M.glad = Math.max(0, M.glad - dt * .8); M.sp = Math.max(0, M.sp - dt * 1.3); M.shake = Math.max(0, M.shake - dt);
     if (!playing && !B && !M.hold && !M.go) { M.ot = Math.max(0, M.ot - dt); }
-    M.mic = tb ? 0 : M.mic + ((M.micT ? 1 : 0) - M.mic) * k;
+    M.mic = tb ? 0 : M.mic + ((M.micT && !M.prop && !DANCE_PROP[M.dance] ? 1 : 0) - M.mic) * k;
+    const propWant = tb || M.sleep ? null : M.prop || DANCE_PROP[M.dance] || null;   // props pop in/out with a little overshoot, like the mic
+    if (propWant !== M.propShown) { M.propK = Math.max(0, M.propK - dt * 7); if (M.propK <= .02) { M.propShown = propWant; } }
+    else M.propK = Math.min(1, M.propK + dt * 5.5);
     // face: the current mood decides lids, brows, mouth curve and pupils; blinking is a lid, so every mood blinks in its own way
     M.mood.t = Math.max(0, M.mood.t - dt); M.nb -= dt; if (M.nb < 0) { M.bl = 1; M.nb = Math.random() < .2 ? .3 : R(2, 5); } M.bl = Math.max(0, M.bl - dt * 7);
     const hx = M.x, hy = M.y - BH * .55, tg = M.tgt || attention(now), rawX = tg ? cl((tg.x - hx) / 180, -1, 1) : 0, lx = rawX * M.face, ly = tg ? cl((tg.y - hy) / 180, -1, 1) : 0;
@@ -1857,7 +1861,7 @@ export function initMascot(S, audio, api) {
       look: [M.lx * M.face, M.ly], cover, lidTilt: FS.tilt, low: FS.low, pup: FS.pup * (1 + bpulse * .1), wide: M.wide, dizzy: M.dizzy > 0,
       brow: cl(Math.abs(FS.brow) * 1.1 + Math.abs(FS.bt) / 22, 0, 1), browLift: FS.brow, browTilt: FS.bt, mouth: [mo, M.w, FS.smile], blush: .35 + .5 * M.pet + .25 * Math.min(1, M.mad),
       mad: btn.classList.contains('mad') ? Math.max(1, M.mad) : M.mad, mon: M.mon, antenna, bulb: num(E.bu, 'opacity'), halo: num(E.bhalo, 'opacity'),
-      mic: M.mic, micTilt: -12 + (sing ? Math.sin(t * 6) * 5 : 0), finger: !!M.fing, mood: moodName, playing, beat: bpulse,
+      prop: { kind: M.propShown, k: M.propK * (1 + Math.sin(Math.min(1, M.propK) * Math.PI) * .12) }, mic: M.mic, micTilt: -12 + (sing ? Math.sin(t * 6) * 5 : 0), finger: !!M.fing, mood: moodName, playing, beat: bpulse,
     });
   }
 
