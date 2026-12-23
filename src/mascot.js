@@ -334,7 +334,7 @@ export function initMascot(S, audio, api) {
       const endAt = performance.now() + R(5500, 8500), v = pick(['fan', 'sip', 'listen', 'stretch']);
       if (v === 'fan') { for (let i = 0; i < 40 && playing && performance.now() < endAt; i++) { arms(null, [-125 + (i % 2) * 30, 30]); await wait(220, g); } }
       else if (v === 'sip') {
-        M.rest = 3; M.ot = .05; M.wt = .5; M.prop = 'mug'; arms(null, [-120, 26]); await say('glug glug glug…', 'think', g, 1300); M.prop = null;
+        M.rest = 3; M.ot = .05; M.wt = .5; M.prop = 'bottle'; M.tilt = -10; arms(null, [165, 28]); await say('glug glug glug…', 'think', g, 1300); M.prop = null; M.tilt = 6;   // a real water bottle, tilted up to his mouth
         M.rest = 1; arms(null, [102, 22]); mood('happy', 1.6); await say('ahh. that hit the spot.', 'say', g, 700);
       }
       else if (v === 'listen') {
@@ -405,7 +405,7 @@ export function initMascot(S, audio, api) {
     else if (b === 'guitar') { M.dance = 10; mood('hyped', 2.4); if (Math.random() < .5) chirp('guitar', 'shout', 1500); await wait(R(3600, 5600), g); }
     else if (b === 'sway') { M.sway = 1; M.nod = 1; mood('bliss', 3); for (let i = 0; i < 3 && playing; i++) { await stepSide(50, 620, 8); await wait(R(600, 1100), g); } }
     else if (b === 'nod') { M.nod = 1; M.sway = 1; mood('dreamy', 3.5); await wait(R(3000, 4500), g); }
-    else if (b === 'hum') { M.nod = 1; M.sway = 1; mood('bliss', 3); for (let i = 0; i < 4; i++) { notes(); await wait(R(650, 950), g); } }
+    else if (b === 'hum') { M.nod = 1; M.sway = 1; M.prop = 'mug'; arms(null, [-95, 30]); mood('bliss', 3); for (let i = 0; i < 4; i++) { notes(); await wait(R(650, 950), g); } M.prop = null; }
     else { M.micT = 1; M.sway = 1; if (reduce) await wait(2500, g); else for (let i = 0; i < 3 && playing; i++) { await stepSide(70, 420, 18); await wait(R(150, 450), g); } }
   }
   async function strollAct(g, only) {      // walk somewhere new in character, or (rarely) leap across the page
