@@ -13,7 +13,7 @@ export const MOVES = ['slam', 'hammer', 'punch', 'kick', 'fly', 'chop', 'flurry'
 
 export function createSmash(h) {
   const { M } = h;
-  let P = null, c = null, shk = null, stage = null;          // P: the loose card, c: the frame of reference of the move that is running
+  let P = null, c = null;          // P: the loose card, c: the frame of reference of the move that is running
   const tw = new Set(), bits = new Set();
 
   /* ── small tools ── */
@@ -46,7 +46,7 @@ export function createSmash(h) {
     for (let i = 0; i < n; i++) { const a = -Math.PI * (.08 + .84 * (i / (n - 1))) + R(-.12, .12), L = len * R(.45, 1) * (1 - Math.abs(i / (n - 1) - .5) * .5); let q = ''; for (let k = 1; k <= 4; k++) q += `L${(Math.cos(a) * L * k / 4 + R(-4, 4)).toFixed(1)} ${(Math.sin(a) * L * k / 4 * .55 + R(-3, 3)).toFixed(1)}`; d += `M0 0${q}`; }
     e.innerHTML = `<svg viewBox="-110 -70 220 90" aria-hidden="true"><path d="${d}"/></svg>`; document.body.append(e); e.onanimationend = () => e.remove();
   };
-  const shake = (amp, ms = 240) => { if (h.reduce) return; stage = stage || document.querySelector('.stage'); if (stage) shk = { amp: amp * ku(), ms, t0: performance.now() }; };
+  const shake = () => {};   // the page never shakes: impacts read through dust, rings and squash, not a wobbling room
   const dustAt = (x, y, n = 3, spread = 30) => { for (let i = 0; i < n; i++) h.dust({ x: x + R(-spread, spread), y: y - R(0, 4) }); };
   const hit = (x, y, word, o = {}) => {                  // one proper impact: flash, sticker, dust, jolt (and cracks in the floor)
     flash(x, y, o.r || 64); pow(x, y - (o.up ?? 26), word, o.k || 1); if (o.dust !== false) dustAt(x, o.floorY ?? y, o.dn || 3, o.sp || 30); shake(o.shake ?? 4, o.ms || 220); if (o.crack) crack(x, o.floorY ?? y, o.crack);
@@ -106,7 +106,7 @@ export function createSmash(h) {
     }
   };
   const step = (dt) => {
-    if (!tw.size && !bits.size && !P && !shk) return; const now = performance.now();
+    if (!tw.size && !bits.size && !P) return; const now = performance.now();
     for (const t of [...tw]) {
       if (t.g !== h.gen()) { tw.delete(t); t.rej('x'); continue; }
       const p = cl((now - t.t0) / t.ms, 0, 1); t.fn(t.e(p), p); if (p >= 1) { tw.delete(t); t.res(); }
@@ -123,9 +123,8 @@ export function createSmash(h) {
       if (b.y > innerHeight - 8 && b.vy > 0) { b.y = innerHeight - 8; b.vy *= -.35; b.vx *= .7; b.vr *= .6; }
       b.el.style.opacity = b.age > b.life - .3 ? Math.max(0, (b.life - b.age) / .3).toFixed(2) : ''; putBit(b);
     }
-    if (shk) { const p = (now - shk.t0) / shk.ms; if (p >= 1) { stage.style.translate = ''; shk = null; } else { const k = (1 - p) * shk.amp; stage.style.translate = `${((Math.random() * 2 - 1) * k).toFixed(1)}px ${((Math.random() * 2 - 1) * k).toFixed(1)}px`; } }
   };
-  const clear = () => { for (const t of [...tw]) { tw.delete(t); t.rej('x'); } drop(); if (shk && stage) { stage.style.translate = ''; shk = null; } c = null; };
+  const clear = () => { for (const t of [...tw]) { tw.delete(t); t.rej('x'); } drop(); c = null; };
 
   /* ── the grab: both hands fly to the tail, then he yanks the card to wherever the move wants it ── */
   async function grab(g, to) {

@@ -14,7 +14,7 @@ export const RAGES = ['stomp', 'pound', 'jabs', 'clutch', 'whirl', 'dirtkick', '
 const EMBER = ['#ffb089', '#ff8a5c', '#ffd2a8'];
 
 export function createMoves(h) {
-  const M = h.M, tw = new Set(), bits = new Set(); let stage = null, shk = null, running = 0;
+  const M = h.M, tw = new Set(), bits = new Set(); let running = 0;
   const quiet = (p) => { p.catch(() => {}); return p; };
   const tween = (ms, g, fn, e = ez.io) => new Promise((res, rej) => { tw.add({ t0: performance.now(), ms, g, fn, e, res, rej }); });
   const ku = () => cl(h.size() / 90, .78, 1.15);
@@ -43,12 +43,12 @@ export function createMoves(h) {
     if (h.reduce) return; const e = document.createElement('i'); e.className = 'mwave'; e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--r:${(r * ku()).toFixed(0)}px;animation-delay:${delay}ms`;
     document.body.append(e); e.onanimationend = () => e.remove();
   };
-  const shake = (amp, ms = 240) => { if (h.reduce) return; stage = stage || document.querySelector('.stage'); if (stage) shk = { amp: amp * ku(), ms, t0: performance.now() }; };
+  const shake = () => {};   // the page never shakes: impacts read through dust, rings and squash, not a wobbling room
   const dustAt = (x, y, n = 4, spread = 28) => { for (let i = 0; i < n; i++) h.dust({ x: x + R(-spread, spread), y: y - R(0, 4) }); };
 
   /* called every frame, just before the pose logic */
   const step = (dt) => {
-    if (!tw.size && !bits.size && !shk) return; const now = performance.now();
+    if (!tw.size && !bits.size) return; const now = performance.now();
     for (const t of [...tw]) {
       if (t.g !== h.gen()) { tw.delete(t); t.rej('x'); continue; }
       const p = cl((now - t.t0) / t.ms, 0, 1); t.fn(t.e(p), p); if (p >= 1) { tw.delete(t); t.res(); }
@@ -60,10 +60,9 @@ export function createMoves(h) {
       b.el.style.opacity = b.age > b.life - .35 ? Math.max(0, (b.life - b.age) / .35).toFixed(2) : '';
       b.el.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) rotate(${b.r.toFixed(0)}deg) scaleX(${Math.cos(b.age * 9 + b.ph).toFixed(2)})`;
     }
-    if (shk) { const p = (now - shk.t0) / shk.ms; if (p >= 1) { stage.style.translate = ''; shk = null; } else { const k = (1 - p) * shk.amp; stage.style.translate = `${((Math.random() * 2 - 1) * k).toFixed(1)}px ${((Math.random() * 2 - 1) * k).toFixed(1)}px`; } }
   };
-  const reset = () => { h.exact(false); h.feetRoot(null, null); if (M.pose != null && Math.abs(M.pose) > 40) M.rot = 0; M.pose = null; M.tilt = 0; };
-  const clear = () => { for (const t of [...tw]) { tw.delete(t); t.rej('x'); } if (shk && stage) { stage.style.translate = ''; shk = null; } reset(); };     // (confetti that is already falling is left to finish)
+  const reset = () => { h.prop && h.prop(null); h.exact(false); h.feetRoot(null, null); if (M.pose != null && Math.abs(M.pose) > 40) M.rot = 0; M.pose = null; M.tilt = 0; };
+  const clear = () => { for (const t of [...tw]) { tw.delete(t); t.rej('x'); } reset(); };     // (confetti that is already falling is left to finish)
 
   /* ── set-pieces ── */
   const MOVE = {
@@ -79,7 +78,7 @@ export function createMoves(h) {
 
     /* a run-up jump, then a long slide on the knees with the head back and an air-guitar solo */
     async slide(g) {
-      const W = h.dims().BW, H = h.dims().BH, F = facing(340); M.face = F; M.sit = 0; h.exact(true); h.mood('hyped', 3);
+      const W = h.dims().BW, H = h.dims().BH, F = facing(340); M.face = F; M.sit = 0; h.exact(true); h.prop('guitar'); h.mood('hyped', 3);
       h.arms([-150, 30], [28, 26]); const D1 = travel(F, 46); await h.hop(M.x + D1, M.y, g, 380, 40);
       const T = 800, D = travel(F, R(180, 250)), hp = quiet(h.hop(M.x + D, M.y, g, T, 3)); let dustT = 0, noteT = 0;
       await tween(T, g, (e, p) => {
@@ -92,9 +91,9 @@ export function createMoves(h) {
       await hp; h.feetRoot(null, null); h.arms([-128, 34], [-58, 34]); M.pose = null; M.sq = .6; stars(M.x, M.y - H * .9, 10, 80); await h.hop(M.x, M.y, g, 420, 70); await h.wait(300, g);
     },
 
-    /* leaps high, comes down on one knee with a fist on the floor, and the room shakes */
+    /* leaps high, comes down on one knee with a fist on the floor, and the dust rings out */
     async hero(g) {
-      const W = h.dims().BW, H = h.dims().BH, F = M.face || 1, floor = M.y; M.sit = 0; h.exact(true); h.mood('hyped', 3);
+      const W = h.dims().BW, H = h.dims().BH, F = M.face || 1, floor = M.y; M.sit = 0; h.exact(true); h.prop('cape'); h.mood('hyped', 3);
       h.arms([-122, 36], [-58, 36]); M.sq = .85; await h.wait(180, g);
       const T = 780, hp = quiet(h.hop(M.x, floor, g, T, cl(M.y - H * 1.25, H * .7, H * 2.1)));      // (never higher than the top of the page)
       await tween(T, g, (e, p) => {
@@ -121,7 +120,7 @@ export function createMoves(h) {
       h.feetRoot(null, null); M.pose = null; await h.wait(90, g);
     },
 
-    /* a huge leap, then both fists into the floor: the whole page jumps */
+    /* a huge leap, then both fists into the floor: the floor rings */
     async pound(g) {
       const H = h.dims().BH, floor = M.y; M.sit = 0; h.exact(true); h.mood('angry', 3); h.arms([-118, 40], [-62, 40]); M.sq = .9; await h.wait(200, g);
       const T = 700, hp = quiet(h.hop(M.x, floor, g, T, cl(M.y - H * 1.2, H * .6, H * 1.8)));      // (never higher than the top of the page)
@@ -194,7 +193,7 @@ export function createMoves(h) {
 
     /* ── one-shot emotes ── */
     async kiss(g) {
-      h.mood('shy', 2.6); h.arms(null, [160, 31]); await h.wait(460, g);
+      h.prop('rose'); h.mood('shy', 2.6); h.arms(null, [160, 31]); await h.wait(460, g);
       h.arms(null, [-30, 42]); M.tilt = -8 * (M.face || 1); M.sq = .75; for (let i = 0; i < 3; i++) { h.hearts(); await h.wait(220, g); } await h.wait(500, g);
     },
     async shrug(g) { h.mood('curious', 2.6); h.arms([152, 30], [28, 30]); M.sq = .8; M.tilt = 8; await h.wait(650, g); M.tilt = -8; await h.wait(650, g); },
@@ -203,9 +202,9 @@ export function createMoves(h) {
       const H = h.dims().BH; h.mood('surprised', 2); h.arms([-74, 36], [-106, 36]); M.sq = .8; await h.wait(650, g);
       h.arms([-150, 44], [-30, 44]); M.sq = .35; stars(M.x, M.y - H * 1.05, 12, 95); wave(M.x, M.y - H * .6, 80); shake(4, 220); await h.wait(950, g);
     },
-    async salute(g) { h.mood('smug', 2.4); h.arms(null, [-122, 44]); M.tilt = -4; await h.wait(1250, g); },
+    async salute(g) { h.prop('cap'); h.mood('smug', 2.4); h.arms(null, [-122, 44]); M.tilt = -4; await h.wait(1250, g); },
     async victory(g) {
-      const H = h.dims().BH; h.mood('excited', 2.6); h.arms([-115, 32], [-65, 32]); if (!h.reduce) M.sp = 1;
+      const H = h.dims().BH; h.prop('trophy'); h.mood('excited', 2.6); h.arms([-115, 32], [-65, 32]); if (!h.reduce) M.sp = 1;
       const hp = quiet(h.hop(M.x, M.y, g, 520, 100)); await h.wait(300, g); confetti(M.x, M.y - H * 1.1, 34); stars(M.x, M.y - H * 1.1, 8, 80); await hp;
       await h.hop(M.x, M.y, g, 460, 70); await h.wait(300, g);
     },
@@ -220,7 +219,7 @@ export function createMoves(h) {
     },
     /* finger guns: point, pew, recoil, point the other way — smug the whole time */
     async fingerguns(g) {
-      const W = h.dims().BW, H = h.dims().BH, F = M.face || 1; h.mood('smug', 3); M.sq = .5; await h.wait(220, g);
+      const W = h.dims().BW, H = h.dims().BH, F = M.face || 1; h.prop('shades'); h.mood('smug', 3); M.sq = .5; await h.wait(220, g);
       for (let i = 0; i < 4; i++) {
         const sd = i % 2 ? -F : F; M.pose = sd * 6;
         if (sd > 0) h.arms([-40, 24], [-14, 46]); else h.arms([-166, 46], [-140, 24]);
@@ -230,13 +229,13 @@ export function createMoves(h) {
     },
     /* chef's kiss: paw to the mouth, then the kiss is thrown to the ceiling */
     async chefkiss(g) {
-      const H = h.dims().BH; h.mood('bliss', 3); h.arms(null, [-128, 46]); M.tilt = -6; await h.wait(620, g);   // savouring it
+      const H = h.dims().BH; h.prop('rose'); h.mood('bliss', 3); h.arms(null, [-128, 46]); M.tilt = -6; await h.wait(620, g);   // savouring it
       h.arms(null, [-64, 48]); M.tilt = -13; M.sq = .45; stars(M.x + 26, M.y - H * 1.02, 7, 52); h.hearts(); await h.wait(760, g);
       M.tilt = 0; h.arms([-115, 32], [-65, 32]); await h.wait(340, g);
     },
     /* mic drop: holds it high, lets go, steps back and just stands there */
     async micdrop(g) {
-      const W = h.dims().BW, F = M.face || 1; h.mood('smug', 3.2); h.arms(null, [-84, 48]); M.tilt = -5; await h.wait(780, g);
+      const W = h.dims().BW, F = M.face || 1; h.mood('smug', 3.2); h.mic(true); h.arms(null, [-84, 48]); M.tilt = -5; await h.wait(780, g); h.mic(false);   // a real mic, held high, then dropped
       h.arms(null, [-30, 40]); const dx = travel(-F, 44); await h.hop(M.x + dx, M.y, g, 460, 34);              // steps back from the drop
       M.sq = .55; dustAt(M.x - dx + F * W * .7, M.y, 5, 22); wave(M.x - dx + F * W * .7, M.y - 2, 62); shake(2.4, 150);
       h.arms([38, 34], [142, 34]); M.tilt = 0; await h.wait(1050, g);                                            // arms folded, unbothered
@@ -249,7 +248,7 @@ export function createMoves(h) {
     },
     /* bodybuilder routine: front double-biceps, side pose, front again, confetti */
     async flexpose(g) {
-      const H = h.dims().BH; h.mood('hyped', 3); M.sq = .7; await h.wait(240, g);
+      const H = h.dims().BH; h.prop('dumbbells'); h.mood('hyped', 3); M.sq = .7; await h.wait(240, g);
       h.arms([-28, 26], [-152, 26]); await h.hop(M.x, M.y, g, 440, 64); stars(M.x, M.y - H * .95, 7, 66); await h.wait(620, g);
       M.pose = 13; h.arms([-118, 40], [64, 34]); await h.wait(780, g);                                           // side pose
       M.pose = null; h.arms([-28, 26], [-152, 26]); confetti(M.x, M.y - H * 1.05, 22, .8); await h.hop(M.x, M.y, g, 460, 72); await h.wait(420, g);

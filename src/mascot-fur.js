@@ -172,7 +172,7 @@ function vertexArray(gl, data, index, usage = gl.STATIC_DRAW) {
 }
 
 const RINGS = 18, SIDES = 16;
-const TUBES = ['earL', 'earR', 'tail', 'armL', 'armR', 'antenna', 'hornL', 'hornR', 'finger', 'mic', 'legL', 'legR'];
+const TUBES = ['earL', 'earR', 'tail', 'armL', 'armR', 'antenna', 'hornL', 'hornR', 'finger', 'mic', 'legL', 'legR', 'propA', 'propB', 'propC', 'propD', 'propE', 'propF', 'propG', 'propH'];
 
 function buildGPU(gl) {
   const prog = { fur: program(gl, FUR_VS, FUR_FS), strand: program(gl, STRAND_VS, STRAND_FS), solid: program(gl, MESH_VS, SOLID_FS), eye: program(gl, MESH_VS, EYE_FS), sprite: program(gl, SPRITE_VS, SPRITE_FS) };
@@ -264,7 +264,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     /* pacing: half rate while it is only breathing and blinking, and a lighter coat on a device that can't keep up */
     S.slow = p.dt > .028 ? S.slow + p.dt : Math.max(0, S.slow - p.dt * 2);
     if (S.slow > 2.5 && S.quality > .55) { S.quality -= .15; S.slow = 0; }
-    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.mon > .03 || p.mic > .03 || p.kick || Math.hypot(p.x - S.px, p.y - S.py) > .5;
+    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.mon > .03 || p.mic > .03 || (p.prop && p.prop.k > .03) || p.kick || Math.hypot(p.x - S.px, p.y - S.py) > .5;
     S.skip = !busy && !S.skip && S.px !== null;
     if (S.skip) { S.owed = p.dt || 0; return; }
     const dt = clamp((p.dt || .016) + S.owed, .001, .05), ease = (rate) => 1 - Math.exp(-dt * rate); S.owed = 0;
@@ -469,6 +469,114 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     gl.depthMask(false);
     furSetup();
     for (const f of furList.slice().sort((a, b) => a.z - b.z)) fur(f.m, f.part, f.model, f.part === 6 ? 8 : layers, f.palm || 0);
+    /* ── held props: real little objects in the same walnut/brass/vinyl world as the deck, gripped in the paws ── */
+    if (p.prop && p.prop.k > .03) {
+      const kk = p.prop.k, F = p.face, HL = onScreen(p.armL[0], p.armL[1], 32), HR = onScreen(p.armR[0], p.armR[1], 34);
+      const WAL = [.38, .23, .13], WALD = [.25, .15, .09], BRASS = [.86, .68, .38], CREAM = [.93, .85, .69], DARK = [.13, .10, .09], RED = [.64, .19, .15], LEATHER = [.32, .19, .12];
+      const ball = (pos, rx, ry, rz, col, o = {}, ang = 0) => { const c = Math.cos(ang), sn = Math.sin(ang); solid(U, basis([c * rx * kk, sn * rx * kk, 0], [-sn * ry * kk, c * ry * kk, 0], [0, 0, rz * kk], pos), col, o); };
+      const tube = (key, a, b, w, col, o = {}) => { tubeUp(key, a, mul(add(a, b), .5), b, { front, seed: 7, w: () => w * kk, fur: () => 0 }); solid(G.tube[key], IDENT, col, o); };
+      const arc = (key, a, mid, b, w, col, o = {}) => { tubeUp(key, a, mid, b, { front, seed: 7, w: () => w * kk, fur: () => 0 }); solid(G.tube[key], IDENT, col, o); };
+      const off = (v, x, y, z = 0) => add(v, [x * kk, y * kk, z * kk]);
+      const kind = p.prop.kind;
+      if (kind === 'guitar') {
+        const bodyC = onScreen(60, 94, 34), dir = norm(sub(HL, bodyC)), ang = Math.atan2(dir[1], dir[0]), head = add(HL, mul(dir, 20 * kk));
+        ball(bodyC, 36, 29, 8, WAL, { gloss: .85, tight: 34 }, ang);
+        ball(add(bodyC, mul(dir, 26 * kk)), 25, 21, 7.5, WAL, { gloss: .85, tight: 34 }, ang);
+        ball(off(add(bodyC, mul(dir, 11 * kk)), 0, 0, 5), 11.5, 11.5, 3, BRASS, { gloss: .8, metal: .7 });
+        ball(off(add(bodyC, mul(dir, 11 * kk)), 0, 0, 6.5), 9, 9, 3, [.07, .05, .04], { gloss: .4 });
+        tube('propA', add(bodyC, mul(dir, 16 * kk)), head, 5.2, WALD, { gloss: .7 });
+        tube('propB', off(add(bodyC, mul(dir, 16 * kk)), 0, 0, 4), off(head, 0, 0, 3), 3.6, DARK, { gloss: .6 });
+        tube('propC', off(add(bodyC, mul(dir, -13 * kk)), 0, 0, 7.5), off(head, 0, 0, 5), .7, CREAM, { gloss: .9, metal: .6 });
+        ball(head, 11, 6, 4, WALD, { gloss: .7 }, ang);
+        ball(off(add(bodyC, mul(dir, -14 * kk)), 0, 0, 7), 10, 3, 2.5, WALD, { gloss: .7 }, ang);
+      } else if (kind === 'headphones') {
+        arc('propA', xf(body, [-34, 22, 10]), xf(body, [0, 72, 2]), xf(body, [34, 22, 10]), 5.6, LEATHER, { gloss: .65 });
+        for (const sd of [-1, 1]) {
+          ball(xf(body, [sd * 38, 14, 12]), 10, 17, 14, WAL, { gloss: .85, tight: 32 });
+          ball(xf(body, [sd * 34, 14, 18]), 7, 13, 9, DARK, { gloss: .5 });
+          ball(xf(body, [sd * 44, 14, 12]), 3.6, 12, 12, BRASS, { gloss: .9, metal: .8 });
+        }
+      } else if (kind === 'dandiya' || kind === 'drumsticks') {
+        const drum = kind === 'drumsticks';
+        [[HL, -1, 'propA'], [HR, 1, 'propB']].forEach(([hand, sd, key]) => {
+          const tip = off(hand, sd * (drum ? 20 : 15), drum ? -24 : 32, 5), butt = off(hand, -sd * 6, drum ? 12 : -15, 0);
+          tube(key, butt, tip, drum ? 2.6 : 3.1, drum ? CREAM : WAL, { gloss: .8 });
+          ball(tip, drum ? 4.2 : 4.6, drum ? 4.2 : 4.6, 4.2, drum ? WAL : RED, { gloss: .85 });
+          if (!drum) ball(off(hand, sd * 8, 17, 3), 3.8, 3.8, 3.8, BRASS, { gloss: .9, metal: .8 });
+        });
+      } else if (kind === 'maracas') {
+        [[HL, -1, 'propA'], [HR, 1, 'propB']].forEach(([hand, sd, key], i) => {
+          const wob = Math.sin(S.t * 17 + i * 2.4) * 3.5;
+          tube(key, off(hand, 0, -15), hand, 3, WALD, { gloss: .7 });
+          ball(off(hand, wob, 17, 2), 11, 14.5, 11, CREAM, { gloss: .9, tight: 36 });
+          ball(off(hand, wob * .8, 10, 3), 11.4, 4, 11.4, RED, { gloss: .85 });
+          ball(off(hand, wob, 30, 2), 4, 4, 4, BRASS, { gloss: .9, metal: .8 });
+        });
+      } else if (kind === 'shades') {
+        for (const sd of [-1, 1]) {
+          ball(xf(body, [sd * 16.5, 19, 33]), 14.5, 10.5, 2.6, BRASS, { gloss: .95, metal: .85 });
+          ball(xf(body, [sd * 16.5, 19, 35.5]), 13.2, 9.2, 2.8, [.06, .05, .06], { gloss: 1, tight: 60 });
+          arc(sd < 0 ? 'propA' : 'propB', xf(body, [sd * 29, 23, 30]), xf(body, [sd * 36, 26, 14]), xf(body, [sd * 31, 24, 4]), 1.8, BRASS, { gloss: .9, metal: .85 });
+        }
+        tube('propC', xf(body, [-5, 25, 35]), xf(body, [5, 25, 35]), 1.8, BRASS, { gloss: .9, metal: .85 });
+      } else if (kind === 'dumbbells') {
+        [[HL, 'propA'], [HR, 'propB']].forEach(([hand, key]) => {
+          tube(key, off(hand, -17, 0), off(hand, 17, 0), 3, [.35, .33, .32], { gloss: .8, metal: .7 });
+          for (const sd of [-1, 1]) {
+            ball(off(hand, sd * 13, 0), 5.2, 14.5, 14.5, [.16, .15, .15], { gloss: .75, metal: .55 });
+            ball(off(hand, sd * 18.5, 0), 4, 9.5, 9.5, [.20, .19, .19], { gloss: .75, metal: .55 });
+            ball(off(hand, sd * 9, 0), 3.4, 5, 5, BRASS, { gloss: .9, metal: .8 });
+          }
+        });
+      } else if (kind === 'rose') {
+        arc('propA', HR, off(HR, -9, -16, -2), off(HR, -4, -34, -4), 2.2, [.25, .42, .22], { gloss: .6 });
+        ball(off(HR, -11, -20, 0), 8, 3.4, 2, [.30, .48, .25], { gloss: .65 }, -.7);
+        ball(off(HR, 3, 15, 4), 10.5, 10, 9, RED, { gloss: .85, tight: 38 });
+        ball(off(HR, 0, 19, 7), 7.5, 7, 6.5, [.74, .26, .22], { gloss: .85, tight: 38 });
+        ball(off(HR, 4, 21, 10), 4.2, 4, 4, [.48, .12, .12], { gloss: .8 });
+      } else if (kind === 'trophy') {
+        const c = off(HR, 0, 17, 2);
+        ball(c, 19, 16, 13, BRASS, { gloss: 1, tight: 44, metal: .9 });
+        ball(off(c, 0, 14, 0), 20, 5, 13.5, [.95, .78, .45], { gloss: 1, metal: .9 });
+        tube('propA', off(c, 0, -11), off(HR, 0, -2), 3.6, BRASS, { gloss: .95, metal: .9 });
+        ball(off(HR, 0, -5), 11, 3.6, 9, WALD, { gloss: .8 });
+        arc('propB', off(c, -14, 6), off(c, -24, -2), off(c, -11, -9), 2.6, BRASS, { gloss: .95, metal: .9 });
+        arc('propC', off(c, 14, 6), off(c, 24, -2), off(c, 11, -9), 2.6, BRASS, { gloss: .95, metal: .9 });
+        ball(off(c, 0, 1, 10), 5, 6.5, 2.5, RED, { gloss: .9 });
+      } else if (kind === 'vinyl') {
+        const c = onScreen(50, 90, 38);
+        ball(c, 39, 39, 3, [.07, .06, .06], { gloss: .95, tight: 48 });
+        ['propA', 'propB', 'propC', 'propD'].forEach((key, i) => {
+          const a0 = i * Math.PI / 2 + S.t * 1.4, pt = (a) => off(c, Math.cos(a) * 29, Math.sin(a) * 29, 2.8);
+          arc(key, pt(a0), pt(a0 + Math.PI / 4), pt(a0 + Math.PI / 2), .65, [.42, .38, .34], { gloss: .9 });
+        });
+        ball(off(c, 0, 0, 2.4), 14, 14, 2.4, [.78, .42, .20], { gloss: .85 });
+        ball(off(c, 0, 0, 4.4), 2.6, 2.6, 1.6, CREAM, { gloss: .8 });
+      } else if (kind === 'mug') {
+        const c = off(HR, 2, 5, 2);
+        ball(c, 13, 15, 13, CREAM, { gloss: .9, tight: 40 });
+        ball(off(c, 0, -5, 0), 13.4, 5, 13.4, WAL, { gloss: .85 });
+        ball(off(c, 0, 13.5, 0), 10.5, 3, 10.5, [.23, .13, .07], { gloss: .95, tight: 50 });
+        arc('propA', off(c, 12, 7), off(c, 23, 0), off(c, 12, -8), 3, CREAM, { gloss: .9 });
+      } else if (kind === 'cap') {
+        ball(xf(body, [0, 40, 8]), 30, 16, 28, WAL, { gloss: .8, tight: 36 });
+        ball(xf(body, [0, 33, 34]), 21, 4, 17, WALD, { gloss: .8 });
+        ball(xf(body, [0, 55, 8]), 5, 4, 5, BRASS, { gloss: .9, metal: .8 });
+        ball(xf(body, [0, 31, 12]), 30.5, 5, 28.5, RED, { gloss: .8 });
+      } else if (kind === 'cape') {
+        for (const sd of [-1, 1]) ball(xf(body, [sd * 40, -12, -16]), 20, 52, 7, [.52, .14, .13], { gloss: .75, tight: 30 }, sd * .18);
+        ball(xf(body, [0, 17, 35]), 6.5, 6.5, 3.5, BRASS, { gloss: .95, metal: .85 });
+        arc('propA', xf(body, [-24, 22, 22]), xf(body, [0, 14, 36]), xf(body, [24, 22, 22]), 2.4, BRASS, { gloss: .9, metal: .85 });
+      } else if (kind === 'book') {
+        const c = onScreen(50, 96, 36), ang = -.1;
+        ball(c, 27, 34, 4.5, WAL, { gloss: .8, tight: 36 }, ang);
+        ball(off(c, 1.5, 0, 3), 23.5, 30, 3.8, CREAM, { gloss: .7 }, ang);
+        tube('propA', off(c, -20, 24, 5), off(c, -20, -24, 5), 2.6, WALD, { gloss: .8 });
+        tube('propB', off(c, -9, 12, 7), off(c, 13, 12, 7), 1.1, BRASS, { gloss: .9, metal: .7 });
+        tube('propC', off(c, -9, 4, 7), off(c, 9, 4, 7), 1.1, BRASS, { gloss: .9, metal: .7 });
+        ball(off(c, 2, -14, 7), 6, 6, 2, RED, { gloss: .85 });
+      }
+    }
     {
       const pr = G.prog.strand; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); setModel(pr, body); palette(pr); gl.uniform1i(pr.u('uNoise'), 0);
       gl.uniform1f(pr.u('uPuff'), uPuff); gl.uniform1f(pr.u('uTime'), S.t); gl.uniform1f(pr.u('uBreeze'), uBreeze); gl.uniform1f(pr.u('uTint'), uTint);
