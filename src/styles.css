@@ -470,14 +470,12 @@ a{color:inherit}
 .mname-doodle__heart{display:block;flex:none;width:37px;height:30px;overflow:visible;color:rgba(244,238,221,.94);filter:drop-shadow(0 0 3px rgba(239,226,194,.36))}
 .mname-doodle__heart[hidden]{display:none}
 .mname-doodle__heart path{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:190;stroke-dashoffset:190}
-.mname-doodle__heart.drawn path{animation:mnameHeartDraw 2.1s cubic-bezier(.3,.65,.2,1) forwards}
 .mname-doodle.writing{opacity:1}
 .mname-doodle.fading{animation:mnameSlowFade 18s ease-in forwards}
-@keyframes mnameHeartDraw{to{stroke-dashoffset:0}}
 @keyframes mnameSlowFade{from{opacity:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.78))}to{opacity:0;filter:drop-shadow(0 0 0 transparent)}}
 .mchalk{position:absolute;z-index:3;left:50%;top:50%;width:17px;height:5px;border-radius:2px;background:linear-gradient(180deg,#fffdf0,#d9d0bc 56%,#958b74);box-shadow:0 0 5px rgba(255,245,214,.58),0 1px 2px rgba(0,0,0,.75);opacity:0;pointer-events:none;transform-origin:12% 50%;transition:opacity .14s ease}
 .mchalk.on{opacity:1}
-@media (prefers-reduced-motion:reduce){.mname-glyph.written,.mname-doodle__heart.drawn path,.mname-doodle.fading{animation-duration:.01ms;animation-delay:0s}}
+@media (prefers-reduced-motion:reduce){.mname-glyph.written,.mname-doodle.fading{animation-duration:.01ms;animation-delay:0s}}
 
 
 /* A rare flashlight visit for the tiny engraved signature.

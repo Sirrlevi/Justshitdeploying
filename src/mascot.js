@@ -179,6 +179,7 @@ export function initMascot(S, audio, api) {
   const REST = [[102, 22], [78, 22]], arms = (l, r) => { if (l) [M.L.ta, M.L.tl] = l; if (r) [M.Rm.ta, M.Rm.tl] = r; };
   const pend = new Set(), pendMove = new Set(); let progressAt = performance.now();         // progressAt: the last time anything the behaviour loop awaits actually finished (the supervisor watches it)
   let writingDoodle = false;   // true while it chalks the visitor's name
+  let chalkFacing = false;     // true once it stands at the writing: the whole body turns to the board, like a person at a blackboard
   const wait = (ms, g) => new Promise((res, rej) => { if (g !== gen) return rej('x'); const p = { rej }; p.t = setTimeout(() => { pend.delete(p); progressAt = performance.now(); res(); }, ms); pend.add(p); });
   /* walks and hops are promises that the frame loop settles. They are tracked, so interrupt() (or a grab) can never leave one hanging: a hanging one froze the whole behaviour loop for good */
   const mover = (fn) => new Promise((res0, rej0) => { const h = { rej: rej0 }; pendMove.add(h); fn((v) => { pendMove.delete(h); progressAt = performance.now(); res0(v); }, (e) => { pendMove.delete(h); rej0(e); }); });
@@ -447,7 +448,7 @@ export function initMascot(S, audio, api) {
   }
   /* ── hands-on: reach, hop, tour (only when asked), pranks, disc ride, physics ── */
   let tourOn = false, tourStop = false, pr = false, prankAt = performance.now() + 20000, pokeAt = 0, born = performance.now(), drag = null, lastHit = '', chipExp = 0, chipP = { x: -9, y: -9 }, chipPinned = false;
-  let torchAim = null, torchLit = false, torchInProgress = false, torchStartedAt = 0, torchTries = 0, torchBackoff = 0, torchGuard = 0, chalkAim = null, doodleFadeTimer = 0, doodleHideTimer = 0;
+  let torchAim = null, torchLit = false, torchInProgress = false, torchStartedAt = 0, torchTries = 0, torchBackoff = 0, torchGuard = 0, chalkAim = null, chalkInk = null, doodleFadeTimer = 0, doodleHideTimer = 0;
   const torchBusy = () => torchInProgress || !!torchAim;      // the torch and the mic share the same hand: never both
   const micHeld = () => !!M.micT && !torchBusy() && !M.prop && !DANCE_PROP[M.dance], isSinging = () => micHeld() && M.mic > .3;   // a held prop owns the paws; the mic waits its turn
   const PROPS = [['plant', 0, 0, 165, 250], ['books', 750, 0, 941, 290], ['headphones', 0, 960, 62, 1370], ['mug', 872, 1180, 941, 1400], ['sketchbook', 0, 1470, 165, 1672], ['oldbook', 835, 1550, 941, 1672]];
@@ -455,6 +456,9 @@ export function initMascot(S, audio, api) {
   const nearTo = (tx, ty, w = 0) => { const rs = rects(), c = spots(rs); for (const k of [w / 2 + 50, w / 2 + 90, w / 2 + 130]) for (let a = 0; a < 360; a += 20) { const x = tx + Math.cos((a * Math.PI) / 180) * k, y = ty + Math.sin((a * Math.PI) / 180) * k * .8 + BH * .5; if (inV(x, y) && !hit(x, y, rs)) c.push({ x, y }); } c.sort((a, b) => Math.hypot(a.x - tx, a.y - BH * .5 - ty) - Math.hypot(b.x - tx, b.y - BH * .5 - ty)); return c[0]; };
   const nearSpot = (el) => { const r = el.getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height / 2; return { r, tx, ty, s: nearTo(tx, ty, r.width) }; };
   const reach = (tx, ty, max = 60) => { const u = size / 140, a = Math.atan2(ty - (M.y - 52 * u), tx - (M.x + 38 * u * M.face)), d = Math.hypot(tx - M.x, ty - M.y); arms(null, [((M.face > 0 ? a : Math.PI - a) * 180) / Math.PI, cl(d / u - 22, 18, max)]); };
+  const CHALK_TIP = 15, chalkStand = () => size * .62;       // px: how far the chalk reaches past the paw, and how far left of a letter the body stands (one arm's reach, so it never stands on its own writing)
+  // The paw stops one chalk-length short of the point, in line with the arm, so the chalk tip lands exactly on it (reach() above is only a rough pointer).
+  const chalkReach = (tx, ty) => { const u = size / 140, sx = M.x + 38 * u * M.face, sy = M.y - 52 * u, dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx); arms(null, [((M.face > 0 ? a : Math.PI - a) * 180) / Math.PI, cl((d - Math.min(CHALK_TIP, d * .5)) / u, 14, 92)]); };
   const ringOn = (r) => { ringAt = performance.now(); Object.assign(ring.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' }); ring.hidden = false; };
   const hop = (x, y, g, ms = 650, ah) => mover((res, rej) => { if (M.jp) M.jp.rej('x'); M.mode = 'jump'; M.jp = { x0: M.x, y0: M.y, x1: x, y1: y, t: 0, pre: reduce ? 0 : .07, ms: reduce ? 60 : ms, res, rej, g, h: ah ?? Math.min(150, 58 + Math.hypot(x - M.x, y - M.y) * .14) }; });
   const until = async (f, g) => { while (!f()) await wait(120, g); };
@@ -852,7 +856,7 @@ export function initMascot(S, audio, api) {
         const x = cl(innerWidth * fx - w / 2, BW + 52, innerWidth - w - 8), y = cl(innerHeight * fy - h / 2, 8, innerHeight - h - 8);
         if (x + w > innerWidth - 8 || hard.some((k) => ov(x, y, k) > 0)) continue;
         const standY = y + h * .46 + BH * .8; if (standY > innerHeight - 10) continue;
-        let ok = true; for (let sx = x - 40; sx <= x + w - 30; sx += 36) { const cx = cl(sx, BW + 8, innerWidth - BW - 8); if (!inV(cx, standY) || hit(cx, standY, pass ? hard : rs)) { ok = false; break; } }
+        let ok = true; for (let sx = x - chalkStand() + 8; sx <= x + w - chalkStand() + 10; sx += 36) { const cx = cl(sx, BW + 8, innerWidth - BW - 8); if (!inV(cx, standY) || hit(cx, standY, pass ? hard : rs)) { ok = false; break; } }
         if (!ok) continue;
         const sc = soft.reduce((n, k) => n + ov(x, y, k), 0) + Math.abs(fx - .5) * 300;
         if (sc < bs) { bs = sc; best = { x, y, w, h }; }
@@ -904,22 +908,31 @@ export function initMascot(S, audio, api) {
 
   const stepTo = (x, y, g) => mover((res, rej) => { if (Math.hypot(x - M.x, y - M.y) < 3) return res(); if (M.go) M.go.rej('x'); M.go = { path: [{ x: M.x, y: M.y }, { x, y }], i: 1, res, rej, g, t0: performance.now() }; });   // a short real walk (feet moving), no teleporting
   const dust = (p) => { if (reduce) return; const e = Object.assign(document.createElement('span'), { className: 'mdust' }); e.style.cssText = `left:${p.x}px;top:${p.y}px;--dx:${R(-9, 9).toFixed(1)}px;--dy:${R(2, 12).toFixed(1)}px`; document.body.append(e); e.onanimationend = () => e.remove(); };
+  // One steady chalk stroke. The aim is read off the path on a single clock, so the hand moves smoothly instead of in a few big hops. `shown(u)` says how far the line
+  // has got; it is called from the frame loop, right after the chalk is placed, so the line and the paw always change on the very same frame. It trails by `lag` ms,
+  // the time the paw needs to arrive, so a revealed line ends exactly where the chalk is.
+  async function chalkStroke(at, duration, g, shown, lag = 0) {
+    const t0 = performance.now();
+    if (shown) chalkInk = () => shown(cl((performance.now() - t0 - lag) / duration, 0, 1));
+    try {
+      for (;;) {
+        const ms = performance.now() - t0, point = at(cl(ms / duration, 0, 1));
+        M.tgt = point; M.tilt = 2 + (Math.floor(ms / 70) % 2) * 2;      // eyes follow the chalk, the body rocks a little with each stroke
+        chalkReach(point.x, point.y);
+        chalkAim = point; chalk.classList.add('on'); if (Math.random() < .27) dust(point);
+        if (ms >= duration + lag) break;
+        await wait(16, g);
+      }
+      if (shown) shown(1);
+    } finally { chalkInk = null; }
+  }
   async function moveChalkAlong(points, duration, g) {
     if (!points.length) return;
-    const segmentCount = Math.max(1, points.length - 1);
-    for (let segment = 0; segment < segmentCount; segment++) {
-      const a = points[segment], b = points[segment + 1];
-      const steps = 4, beat = duration / (segmentCount * steps);
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps;
-        const eased = t * t * (3 - 2 * t);
-        const point = { x: a.x + (b.x - a.x) * eased, y: a.y + (b.y - a.y) * eased };
-        M.tgt = point; M.tilt = 2 + ((segment + step) % 2) * 2;      // eyes follow the chalk, the body rocks a little with each stroke
-        reach(point.x, point.y, 92);
-        chalkAim = point; chalk.classList.add('on'); if (Math.random() < .55) dust(point);
-        await wait(beat, g);
-      }
-    }
+    const n = Math.max(1, points.length - 1);
+    await chalkStroke((u) => {
+      const i = Math.min(n - 1, Math.floor(u * n)), t = u * n - i, e = t * t * (3 - 2 * t), a = points[i], b = points[i + 1] || a;
+      return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+    }, duration, g);
   }
 
   async function writeNameDoodle(g) {
@@ -944,7 +957,7 @@ export function initMascot(S, audio, api) {
     });
 
     const withHeart = Math.random() < .48;
-    nameHeart.classList.remove('drawn');
+    const heartInk = nameHeart.querySelector('path'); heartInk.style.strokeDasharray = ''; heartInk.style.strokeDashoffset = '';      // fully hidden again, ready to be drawn
     if (withHeart) nameHeart.removeAttribute('hidden');
     else nameHeart.setAttribute('hidden', '');
     nameDoodle.className = `mname-doodle${withHeart ? ' has-heart' : ''} measuring`;
@@ -963,7 +976,7 @@ export function initMascot(S, audio, api) {
     if (!firstRect) return fail();
     const strokeY = (r) => r.top + r.height * .485;                       // middle of the printed strokes inside a glyph box
     const standY = cl(strokeY(firstRect) + BH * .8, BH + 8, innerHeight - 8);       // feet sit below the line: the writing arm reaches up and across, the body stays beside the letters
-    const standX = (r) => cl(r.left + r.width / 2 - 40, BW + 8, innerWidth - BW - 8);   // body just left of the letter being written
+    const standX = (r) => cl(r.left + r.width / 2 - chalkStand(), BW + 8, innerWidth - BW - 8);   // body beside the letter being written
     const firstTarget = { x: firstRect.left + firstRect.width / 2, y: strokeY(firstRect) };
 
     let completed = false;
@@ -971,7 +984,7 @@ export function initMascot(S, audio, api) {
     try {
       M.sit = 0; M.dance = 0; M.micT = 0; M.sway = 0; M.face = 1; arms([-50, 26], [-50, 26]);
       await goTo({ x: standX(firstRect), y: standY }, g, true);          // walk to the spot first. nothing is written until the bot is really there
-      M.face = 1; M.tgt = firstTarget; mood('curious', 4); arms([84, 24], [-70, 28]);
+      M.face = 1; chalkFacing = true; M.tgt = firstTarget; mood('curious', 4); arms([84, 24], [-70, 28]);
       await wait(450, g);
       nameDoodle.classList.add('writing');
 
@@ -995,22 +1008,22 @@ export function initMascot(S, audio, api) {
         chalk.classList.remove('on'); await wait(120, g);
       }
 
-      // A small hand-drawn heart is an occasional finishing flourish.
+      // A small hand-drawn heart is an occasional finishing flourish. The line is revealed from the same clock as the chalk (see chalkStroke), never by a separate CSS timer.
       if (withHeart) {
         const heartPath = nameHeart.querySelector('path');
         const heartRect = nameHeart.getBoundingClientRect();
         chalkAim = null; chalk.classList.remove('on'); arms([84, 24], [-60, 26]);
-        await stepTo(cl(heartRect.left + heartRect.width / 2 - 40, BW + 8, innerWidth - BW - 8), standY, g); M.face = 1;
-        const total = heartPath.getTotalLength(), points = [];
-        for (let i = 0; i <= 16; i++) {
-          const q = heartPath.getPointAtLength(total * i / 16);
-          points.push({ x: heartRect.left + q.x / 72 * heartRect.width, y: heartRect.top + q.y / 56 * heartRect.height });
-        }
-        nameHeart.classList.add('drawn');
-        await moveChalkAlong(points, 2100, g);
+        await stepTo(cl(heartRect.left + heartRect.width / 2 - chalkStand(), BW + 8, innerWidth - BW - 8), standY, g); M.face = 1;
+        const total = heartPath.getTotalLength(), pace = (u) => .35 * u + .65 * u * u * (3 - 2 * u);     // starts gently, quickest through the lobes, settles at the tip
+        const at = (u) => { const q = heartPath.getPointAtLength(total * pace(u)); return { x: heartRect.left + q.x / 72 * heartRect.width, y: heartRect.top + q.y / 56 * heartRect.height }; };
+        heartPath.style.strokeDasharray = `${total} ${total}`; heartPath.style.strokeDashoffset = `${total}`;
+        const first = at(0); M.tgt = first; chalkReach(first.x, first.y); chalkAim = first; chalk.classList.add('on');
+        await wait(220, g);                                                // the paw touches down on the tip of the heart before the line starts
+        await chalkStroke(at, 1250, g, (u) => { heartPath.style.strokeDashoffset = `${reduce ? 0 : total * (1 - pace(u))}`; }, 80);
+        heartPath.style.strokeDashoffset = '0';
       }
 
-      chalkAim = null; chalk.classList.remove('on'); M.tilt = 0; arms([-60, 28], [-60, 28]);
+      chalkAim = null; chalk.classList.remove('on'); M.tilt = 0; arms([-60, 28], [-60, 28]); chalkFacing = false;
       completed = true;
       doodleSeenEver = true; doodleVisited = true;
       markStored('local', DOODLE_KEY); markStored('session', DOODLE_VISIT);
@@ -1036,7 +1049,7 @@ export function initMascot(S, audio, api) {
       M.tgt = { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 }; M.face = M.tgt.x >= M.x ? 1 : -1; mood('happy', 2.4); M.glad = 1;
       await say(addressVisitor(pick(['there. signed.', 'not bad, right?', 'my best work.', 'sign here. no wait, i did.'])), 'say', g, 700);
     } finally {
-      writingDoodle = false;
+      writingDoodle = false; chalkFacing = false;
       for (let i = queue.length - 1; i >= 0; i--) if (!['tour', 'nameSaved', 'later'].includes(queue[i].k)) queue.splice(i, 1);   // reactions that piled up are stale by now; only what the visitor asked for stays
       chalkAim = null; chalk.classList.remove('on'); M.tgt = null;
       M.tilt = 0; arms(...REST);
@@ -1444,7 +1457,7 @@ export function initMascot(S, audio, api) {
   function revive(why) {
     console.warn('static: behaviour loop restarted (' + why + ')');
     interrupt(true); M.go = null; M.jp = null; M.dc = null; M.grip = null; M.eff = 0; M.dance = 0; M.sway = 0; M.nod = 0; M.tilt = 0; M.moon = false; M.flip = null; M.gs = null; M.micT = 0; M.rest = 0; M.fing = 0; M.shake = 0; M.ot = 0; M.petting = 0;
-    pr = false; op = false; raging = false; curious = false; tourOn = false; writingDoodle = false; torchInProgress = false; btn.classList.remove('mad'); hide(); ring.hidden = true; arms(...REST); volBack();
+    pr = false; op = false; raging = false; curious = false; tourOn = false; writingDoodle = false; chalkFacing = false; torchInProgress = false; btn.classList.remove('mad'); hide(); ring.hidden = true; arms(...REST); volBack();
     if (M.mode !== 'held') { M.mode = 'fall'; M.vx = M.vy = 0; }
     progressAt = performance.now(); loop();
   }
@@ -1733,7 +1746,7 @@ export function initMascot(S, audio, api) {
   /* ── frame: smooth everything, then write the SVG ── */
   function frame(now) {
     if (!alive) return; requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - T0) / 1000 || .016), t = now / 1000, k = 1 - Math.pow(.001, dt); T0 = now;
+    const dt = Math.min(.05, (now - T0) / 1000 || .016), t = now / 1000, k = 1 - Math.pow(.001, dt), kw = 1 - Math.pow(1e-6, dt); T0 = now;
     const pl = !!(S.motor && S.arm.mode === 'down');
     if (pl !== playing) {
       playing = pl; if (pl) { singSince = songSince = performance.now(); restDue = songSince + R(40000, 60000); beat.newTrack(); if (M.sleep) wake(false, true); }
@@ -1794,7 +1807,7 @@ export function initMascot(S, audio, api) {
     const mo = M.sleep ? .08 + Math.max(0, Math.sin(t * 1.4)) * .06 : M.o, md2 = mouthD(mo, M.w, FS.smile); E.mo.setAttribute('d', md2); E.mo2.setAttribute('d', md2); E.tg.setAttribute('opacity', (mo > .3 ? cl((mo - .3) * 2.2, 0, 1) : 0).toFixed(2)); E.tg.setAttribute('cy', (80 + mo * 8).toFixed(1));
     // arms + mic
     const wk = M.go && !M.grip && !M.dance && !M.eff && !M.gs && !micHeld() ? cl(M.vel / 160, 0, 1) : 0, trail = wk * 9, wob = wk * Math.sin(M.ph) * 14;       // walking: arms trail a little and swing against each other
-    const sw = M.exact ? 0 : Math.sin(t * 1.7) * 2.5, A = (m, ln, hd, px, w, l2) => { m.a += (m.ta - m.a) * k; m.l += (m.tl - m.l) * k; const a = ((m.a + sw * w + trail + wob * w) * Math.PI) / 180, x = px + Math.cos(a) * m.l, y = 68 + Math.sin(a) * m.l; ln.setAttribute('x1', px); ln.setAttribute('y1', 68); ln.setAttribute('x2', x); ln.setAttribute('y2', y); l2.setAttribute('x1', px - 2); l2.setAttribute('y1', 66); l2.setAttribute('x2', x - 2); l2.setAttribute('y2', y - 2); hd.setAttribute('cx', x); hd.setAttribute('cy', y); return [x, y]; };
+    const sw = M.exact ? 0 : Math.sin(t * 1.7) * 2.5, A = (m, ln, hd, px, w, l2) => { const ka = chalkAim && m === M.Rm ? kw : k; m.a += (m.ta - m.a) * ka; m.l += (m.tl - m.l) * ka; const a = ((m.a + sw * w + trail + wob * w) * Math.PI) / 180, x = px + Math.cos(a) * m.l, y = 68 + Math.sin(a) * m.l; ln.setAttribute('x1', px); ln.setAttribute('y1', 68); ln.setAttribute('x2', x); ln.setAttribute('y2', y); l2.setAttribute('x1', px - 2); l2.setAttribute('y1', 66); l2.setAttribute('x2', x - 2); l2.setAttribute('y2', y - 2); hd.setAttribute('cx', x); hd.setAttribute('cy', y); return [x, y]; };
     const [hxl, hyl] = A(M.L, E.al, E.hl, 12, 1, E.al2); const [hxr, hyr] = A(M.Rm, E.ar, E.hr, 88, -1, E.ar2);
     E.mc.setAttribute('transform', `translate(${hxr} ${hyr})rotate(${(-12 + (sing ? Math.sin(t * 6) * 5 : 0)).toFixed(1)})scale(${(1.45 * M.mic * (1 + (sing ? lv * .08 : 0))).toFixed(3)})`); E.mc.style.display = M.mic > .03 ? '' : 'none';
     if (sing && now > noteT) { noteT = now + R(560, 980); notes(); }     // a note every beat or so, every time the mic is out
@@ -1806,6 +1819,7 @@ export function initMascot(S, audio, api) {
       const dx = chalkAim.x - hx, dy = chalkAim.y - hy;
       chalk.style.transform = `translate(-12%,-50%) rotate(${Math.atan2(dy, dx * M.face) * 180 / Math.PI}deg)`;
     }
+    if (chalkInk) chalkInk();
     if (torchAim) {
       const hand = E.hr.getBoundingClientRect(), hx = hand.left + hand.width / 2, hy = hand.top + hand.height / 2;
       const dx = torchAim.x - hx, dy = torchAim.y - hy, len = Math.max(1, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -1858,7 +1872,7 @@ export function initMascot(S, audio, api) {
       footL: [num(E.fl, 'cx'), num(E.fl, 'cy'), num(E.fl, 'ry')], footR: [num(E.fr, 'cx'), num(E.fr, 'cy'), num(E.fr, 'ry')],
       shadow: { cx: num(E.sh, 'cx'), cy: num(E.sh, 'cy'), rx: num(E.sh, 'rx'), ry: num(E.sh, 'ry'), a: num(E.sh, 'opacity') },
       contact: { cx: num(E.sh0, 'cx'), cy: num(E.sh0, 'cy'), rx: num(E.sh0, 'rx'), ry: num(E.sh0, 'ry'), a: num(E.sh0, 'opacity') },
-      look: [M.lx * M.face, M.ly], cover, lidTilt: FS.tilt, low: FS.low, pup: FS.pup * (1 + bpulse * .1), wide: M.wide, dizzy: M.dizzy > 0,
+      look: [M.lx * M.face, M.ly], write: chalkFacing, cover, lidTilt: FS.tilt, low: FS.low, pup: FS.pup * (1 + bpulse * .1), wide: M.wide, dizzy: M.dizzy > 0,
       brow: cl(Math.abs(FS.brow) * 1.1 + Math.abs(FS.bt) / 22, 0, 1), browLift: FS.brow, browTilt: FS.bt, mouth: [mo, M.w, FS.smile], blush: .35 + .5 * M.pet + .25 * Math.min(1, M.mad),
       mad: btn.classList.contains('mad') ? Math.max(1, M.mad) : M.mad, mon: M.mon, antenna, bulb: num(E.bu, 'opacity'), halo: num(E.bhalo, 'opacity'),
       prop: { kind: M.propShown, k: M.propK * (1 + Math.sin(Math.min(1, M.propK) * Math.PI) * .12) }, mic: M.mic, micTilt: -12 + (sing ? Math.sin(t * 6) * 5 : 0), finger: !!M.fing, mood: moodName, playing, beat: bpulse,
