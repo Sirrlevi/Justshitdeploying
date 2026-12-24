@@ -5,6 +5,7 @@
    The creature: a round, deep-furred night animal with floppy ears, cheek tufts, a glow-bulb antenna,
    a plume tail and a tummy that is a tiny record with a brass button. */
 import { FUR_VS, FUR_FS, STRAND_VS, STRAND_FS, MESH_VS, SOLID_FS, EYE_FS, SPRITE_VS, SPRITE_FS } from './mascot-fur-shaders.js';
+import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds } from './mascot-props.js';
 
 export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
@@ -180,8 +181,8 @@ function buildGPU(gl) {
   const mesh = { body: mk(body), unit: mk(unit), paw: mk(ballMesh(9.3, 9.6, 8.2, 2.3, 31)), foot: mk(ballMesh(11.8, 7.8, 13, 2.6, 67)), chick: mk(ballMesh(6, 5.6, 5.6, 2.2, 11, 2)) };
   const ix = tubeIndex(RINGS, SIDES), tube = {};
   for (const k of TUBES) tube[k] = vertexArray(gl, new Float32Array((RINGS + 1) * SIDES * STRIDE), ix, gl.DYNAMIC_DRAW);
-  const strands = vertexArray(gl, strandCloud(body, 2600), null);
-  return { prog, mesh, tube, strands, noise: furNoise(gl) };
+  const strands = vertexArray(gl, strandCloud(body, 2600), null), props = buildPropMeshes(mk); props.ball = mesh.unit;
+  return { prog, mesh, tube, strands, props, noise: furNoise(gl) };
 }
 
 /* ── moods as a body: ears, tail, how puffed the coat is ── */
@@ -247,9 +248,9 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     gl.bindVertexArray(mesh.vao);
     if (layers) gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, layers); else gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   };
-  const solid = (mesh, model, color, { gloss = .5, tight = 40, metal = 0, glow = [0, 0, 0], grille = 0 } = {}) => {
+  const solid = (mesh, model, color, { gloss = .5, tight = 40, metal = 0, glow = [0, 0, 0], grille = 0, mat = 0, scale = 1, amt = 0, alpha = 1 } = {}) => {
     const pr = G.prog.solid; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); setModel(pr, model);
-    gl.uniform3fv(pr.u('uColor'), color); gl.uniform3f(pr.u('uSurf'), gloss, tight, metal); gl.uniform3fv(pr.u('uGlow'), glow); gl.uniform1i(pr.u('uGrille'), grille);
+    gl.uniform3fv(pr.u('uColor'), color); gl.uniform3f(pr.u('uSurf'), gloss, tight, metal); gl.uniform3fv(pr.u('uGlow'), glow); gl.uniform1i(pr.u('uGrille'), grille); gl.uniform4f(pr.u('uMat'), mat, scale, amt, alpha);
     gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   };
   const sprite = (center, w, h, color, mode, rot = 0) => {
@@ -341,6 +342,15 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     const tailTip = spring('tailt', add(xf(body, [60 + wag, 9 + lift * 18 + Math.abs(wag) * .2, -16]), inertia), dt, 140, 12, 24);
     tubeUp('tail', tailBase, tailBend, tailTip, { front, seed: 170, w: (t) => (4.5 + 10 * Math.sin(Math.PI * clamp(t * .9 + .05, 0, 1))) * cap(t, .76), fur: (t) => 4.5 + 5.5 * Math.sin(Math.PI * clamp(t, 0, 1)) });
 
+    /* ── props: slung or worn things get a frame on the body now; held ones use the paws once the arms are placed ── */
+    const pk = p.prop && p.prop.k > .03 && hasProp(p.prop.kind) ? p.prop.kind : null, gripK = pk ? clamp(p.prop.k, 0, 1) : 0, ctr = xf(body, [0, 0, 0]);
+    const pc = pk ? {
+      M: G.props, solid, t: S.t, beat: p.beat, face: p.face, k: p.prop.k * (1 + p.beat * .02), lag: [inertia[0] * .32, inertia[1] * .32 - p.beat * 2.2, 0], mid: ctr, B: body, hand: null,
+      A: chain(Mt(...ctr), Mz((-p.roll * Math.PI) / 180), My(yaw), Mx(pitch)), at: (x, y, z) => xf(body, [x, y, z]),
+      tube: (key, a, m, b, w, th, col, sf) => { tubeUp(key, a, m, b, { front, seed: 7, w: () => w, th: () => th, fur: () => 0 }); solid(G.tube[key], IDENT, col, sf); },
+    } : null;
+    const gripPts = pc ? propGrips(pk, pc) : null;
+
     /* ── arms and paws ── */
     const arms = [['armL', p.armL, 12], ['armR', p.armR, 88]].map(([key, hand, shoulderX]) => {
       const side = Math.sign(p.face * (shoulderX - 50));
@@ -349,6 +359,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       const was = S.hands[key];
       if (was && !p.grip && !p.chalk) end = [0, 1, 2].map((i) => was[i] + (end[i] - was[i]) * ease(30));      // a face flip swings the arm across instead of teleporting it
       S.hands[key] = end;
+      if (gripPts) { const gp = gripPts[key === 'armL' ? 'L' : 'R']; if (gp) end = [0, 1, 2].map((i) => lerp(end[i], gp[i], gripK)); }      // a slung guitar dictates where the paws go
       const length = vlen(sub(end, shoulder)), slack = clamp(1 - length / 60, 0, 1), thin = clamp(1.12 - length / 260, .72, 1.05);
       const over = smooth(-6, 26, -side * end[0]) * smooth(-34, -4, end[1]);             // reaching across: dip the arm under the chin, not over the eyes
       const elbow = add(mul(add(shoulder, end), .5), [side * (5 + 12 * slack) * (1 - over), -10 * slack - 66 * over, 7 + 33 * over]);
@@ -357,6 +368,8 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       const at = add(end, mul(up, 1.5));
       return { m: G.tube[key], paw: basis(r, up, f, at), end: at, up, palm: smooth(-.15, .55, up[1]), z: end[2] };
     });
+
+    if (pc) pc.hand = { L: arms[0], R: arms[1] };
 
     /* ── feet, and the leg that carries one when it is flung out for a kick ── */
     S.sole += ((p.sit ? 1 : 0) - S.sole) * ease(8);
@@ -392,7 +405,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       ...ears.map((e) => ({ m: e.m, part: 1, model: IDENT, z: e.z })),
       { m: G.tube.tail, part: 5, model: IDENT, z: (tailBend[2] + tailTip[2]) / 2 },
       ...arms.map((a) => ({ m: a.m, part: 2, model: IDENT, z: a.z - 6 })),
-      ...arms.map((a) => ({ m: M.paw, part: 3, model: a.paw, palm: a.palm, z: a.z })),
+      ...arms.map((a, i) => ({ m: M.paw, part: 3, model: a.paw, palm: pk && holds(pk).includes(i ? 'R' : 'L') ? 0 : a.palm, z: a.z })),      // a paw round a handle shows its back, not its palm
       ...feet.map((f) => ({ m: M.foot, part: 4, model: f.m, palm: S.sole, z: f.z })),
       ...legs.map((L) => ({ m: G.tube[L.key], part: 2, model: IDENT, z: L.at[2] - 6 })),
     ];
@@ -468,170 +481,14 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     // the coat: shells of hair, the farthest part first
     gl.depthMask(false);
     furSetup();
-    /* ── held props: real little objects in the same walnut/brass/vinyl world as the deck ──
-       Drawn in two passes around the coat: back (cape, headphone band, guitar strap) goes behind the fur,
-       front (the object itself, then a grip paw over the handle) goes in front. Held props sit outside the
-       body silhouette, lag a touch behind movement, and bounce on the beat, so they read as carried things,
-       not stickers on the belly. */
-    const drawProp = (layer) => {
-      if (!p.prop || p.prop.k <= .03) return;
-      const kind = p.prop.kind, kk = p.prop.k * (1 + p.beat * .035) * (['shades', 'headphones', 'cap', 'cape'].includes(kind) ? 1 : 1.32), F = p.face;   // held things are chunky enough to read at mascot size
-      const HL = onScreen(p.armL[0], p.armL[1], 34), HR = onScreen(p.armR[0], p.armR[1], 36);
-      const WAL = [.40, .24, .13], WALD = [.26, .15, .09], BRASS = [.88, .69, .38], CREAM = [.94, .86, .70], DARK = [.13, .10, .09], RED = [.66, .19, .15], LEATHER = [.33, .20, .12];
-      let lag = [inertia[0] * .32, inertia[1] * .32 - p.beat * 2.2, 0];   // carried things trail the body a little
-      const ball = (pos, rx, ry, rz, col, o = {}, ang = 0) => { const c = Math.cos(ang), sn = Math.sin(ang); solid(U, basis([c * rx * kk, sn * rx * kk, 0], [-sn * ry * kk, c * ry * kk, 0], [0, 0, rz * kk], add(pos, lag)), col, o); };
-      const tube = (key, a, b, w, col, o = {}) => { tubeUp(key, add(a, lag), add(mul(add(a, b), .5), lag), add(b, lag), { front, seed: 7, w: () => w * kk, fur: () => 0 }); solid(G.tube[key], IDENT, col, o); };
-      const arc = (key, a, mid, b, w, col, o = {}) => { tubeUp(key, add(a, lag), add(mid, lag), add(b, lag), { front, seed: 7, w: () => w * kk, fur: () => 0 }); solid(G.tube[key], IDENT, col, o); };
-      const off = (v, x, y, z = 0) => add(v, [x * kk, y * kk, z * kk]);
-      const grip = (hand) => ball(hand, 8.6, 7.6, 7.6, rgb(pal.cream), { gloss: .55 });   // the paw wrapped over the handle
-      const wob = Math.sin(S.t * 3.1) * .045;
-      if (kind === 'cape') {
-        if (layer === 'back') for (const sd of [-1, 1]) ball(xf(body, [sd * 44, -14, -20]), 21, 54, 7, [.52, .14, .13], { gloss: .75, tight: 30 }, sd * .20);
-        else { lag = [0, 0, 0]; ball(xf(body, [0, 15, 37]), 6.5, 6.5, 3.5, BRASS, { gloss: .95, metal: .85 }); arc('propA', xf(body, [-25, 21, 24]), xf(body, [0, 12, 38]), xf(body, [25, 21, 24]), 2.4, BRASS, { gloss: .9, metal: .85 }); }
-        return;
-      }
-      if (layer === 'back') {
-        if (kind === 'headphones') { lag = [0, 0, 0]; arc('propA', xf(body, [-44, 24, 6]), xf(body, [0, 80, -4]), xf(body, [44, 24, 6]), 6, LEATHER, { gloss: .65 }); }
-        if (kind === 'guitar') arc('propD', xf(body, [-26, 26, 18]), xf(body, [6, 2, 34]), onScreen(74, 104, 30), 3.4, LEATHER, { gloss: .6 });   // strap over the shoulder
-        return;
-      }
-      if (kind === 'guitar') {
-        const bodyC = onScreen(84, 112, 36), dir = norm(sub(HL, bodyC)), ang = Math.atan2(dir[1], dir[0]) + wob, head = add(HL, mul(dir, 22 * kk));
-        ball(bodyC, 37, 30, 8, WAL, { gloss: .88, tight: 36 }, ang);
-        ball(add(bodyC, mul(dir, 27 * kk)), 25, 21, 7.5, WAL, { gloss: .88, tight: 36 }, ang);
-        ball(off(add(bodyC, mul(dir, 12 * kk)), 0, 0, 6), 12, 12, 3, BRASS, { gloss: .85, metal: .7 });
-        ball(off(add(bodyC, mul(dir, 12 * kk)), 0, 0, 7.5), 9.4, 9.4, 3, [.07, .05, .04], { gloss: .4 });
-        ball(off(add(bodyC, mul(dir, -2 * kk)), 7, -13, 7), 13, 8, 2.4, WALD, { gloss: .8 }, ang);   // pickguard
-        tube('propA', add(bodyC, mul(dir, 17 * kk)), head, 5.4, WALD, { gloss: .7 });
-        tube('propB', off(add(bodyC, mul(dir, 17 * kk)), 0, 0, 4.5), off(head, 0, 0, 3.5), 3.8, DARK, { gloss: .6 });
-        for (let i = 1; i <= 4; i++) { const fp = add(bodyC, mul(dir, (17 + i * 11) * kk)); tube('propE', off(fp, -4, 0, 6), off(fp, 4, 0, 6), .8, BRASS, { gloss: .9, metal: .7 }); }   // frets
-        tube('propC', off(add(bodyC, mul(dir, -15 * kk)), 0, 0, 8.5), off(head, 0, 0, 5.5), .75, CREAM, { gloss: .9, metal: .6 });
-        ball(head, 12, 6.5, 4.2, WALD, { gloss: .7 }, ang);
-        for (let i = 0; i < 3; i++) ball(off(head, -6 + i * 6, 7, 2), 2.2, 2.2, 2.2, BRASS, { gloss: .95, metal: .85 });   // tuning pegs
-        ball(off(add(bodyC, mul(dir, -16 * kk)), 0, 0, 8), 11, 3.2, 2.6, WALD, { gloss: .7 }, ang);
-        grip(HL);
-      } else if (kind === 'headphones') {
-        lag = [0, 0, 0];
-        for (const sd of [-1, 1]) {
-          ball(xf(body, [sd * 47, 16, 12]), 12, 20, 16, WAL, { gloss: .88, tight: 34 });
-          ball(xf(body, [sd * 42, 16, 20]), 8.5, 15, 10, DARK, { gloss: .5 });
-          ball(xf(body, [sd * 54, 16, 12]), 4.2, 14, 14, BRASS, { gloss: .95, metal: .85 });
-          ball(xf(body, [sd * 57, 16, 12]), 2.8, 7, 7, RED, { gloss: .85 });
-        }
-        arc('propB', xf(body, [43, -4, 16]), xf(body, [58, -34, 22]), xf(body, [40, -58, 26]), 1.7, DARK, { gloss: .6 });   // cable swinging free
-      } else if (kind === 'dandiya' || kind === 'drumsticks') {
-        const drum = kind === 'drumsticks';
-        [[HL, -1, 'propA'], [HR, 1, 'propB']].forEach(([hand, sd, key]) => {
-          const tip = off(hand, sd * (drum ? 24 : 19), drum ? -27 : 38, 6), butt = off(hand, -sd * 7, drum ? 13 : -16, 0);
-          tube(key, butt, tip, drum ? 2.7 : 3.2, drum ? CREAM : WAL, { gloss: .82 });
-          ball(tip, drum ? 4.4 : 5, drum ? 4.4 : 5, 4.4, drum ? WAL : RED, { gloss: .88 });
-          if (!drum) { ball(off(hand, sd * 10, 20, 4), 4, 4, 4, BRASS, { gloss: .95, metal: .85 }); ball(off(hand, sd * 15, 30, 5), 3.4, 3.4, 3.4, CREAM, { gloss: .85 }); }
-          grip(hand);
-        });
-      } else if (kind === 'maracas') {
-        [[HL, -1, 'propA'], [HR, 1, 'propB']].forEach(([hand, sd, key], i) => {
-          const shake = Math.sin(S.t * 18 + i * 2.4) * 4;
-          tube(key, off(hand, sd * 3, -17), hand, 3.1, WALD, { gloss: .7 });
-          ball(off(hand, sd * 6 + shake, 20, 3), 12, 15.5, 12, CREAM, { gloss: .92, tight: 38 });
-          ball(off(hand, sd * 5 + shake * .8, 12, 4), 12.4, 4.4, 12.4, RED, { gloss: .88 });
-          ball(off(hand, sd * 6 + shake, 24, 12), 3.2, 3.2, 2, BRASS, { gloss: .95, metal: .85 });
-          ball(off(hand, sd * 6 + shake, 34, 3), 4.2, 4.2, 4.2, BRASS, { gloss: .95, metal: .85 });
-          grip(hand);
-        });
-      } else if (kind === 'shades') {
-        lag = [0, 0, 0];
-        for (const sd of [-1, 1]) {
-          ball(xf(body, [sd * 16.5, 19, 34]), 15, 11, 2.6, BRASS, { gloss: .95, metal: .85 });
-          ball(xf(body, [sd * 16.5, 19, 36.5]), 13.6, 9.6, 2.8, [.06, .05, .06], { gloss: 1, tight: 62 });
-          tube(sd < 0 ? 'propD' : 'propE', xf(body, [sd * 10, 24, 39]), xf(body, [sd * 20, 16, 39]), 1.5, [.92, .95, 1], { gloss: 1 });   // glass reflection
-          arc(sd < 0 ? 'propA' : 'propB', xf(body, [sd * 30, 23, 31]), xf(body, [sd * 39, 26, 14]), xf(body, [sd * 34, 22, 2]), 1.9, BRASS, { gloss: .9, metal: .85 });
-        }
-        tube('propC', xf(body, [-5, 25, 36]), xf(body, [5, 25, 36]), 1.9, BRASS, { gloss: .9, metal: .85 });
-      } else if (kind === 'dumbbells') {
-        [[HL, -1, 'propA'], [HR, 1, 'propB']].forEach(([hand, sd, key]) => {
-          const c = off(hand, sd * 12, 4, 2);
-          tube(key, off(c, -18, 0), off(c, 18, 0), 3.1, [.36, .34, .33], { gloss: .82, metal: .7 });
-          for (const e of [-1, 1]) {
-            ball(off(c, e * 13.5, 0), 5.4, 15, 15, [.30, .29, .29], { gloss: .78, metal: .55 });
-            ball(off(c, e * 19, 0), 4.2, 11.5, 11.5, [.21, .20, .20], { gloss: .78, metal: .55 });
-            ball(off(c, e * 9, 0), 3.6, 5.4, 5.4, BRASS, { gloss: .95, metal: .85 });
-          }
-          grip(hand);
-        });
-      } else if (kind === 'rose') {
-        arc('propA', HR, off(HR, -10, -18, -2), off(HR, -5, -38, -4), 2.3, [.25, .42, .22], { gloss: .6 });
-        ball(off(HR, -13, -22, 0), 8.5, 3.6, 2, [.30, .48, .25], { gloss: .65 }, -.7);
-        ball(off(HR, 6, 17, 5), 11, 10.5, 9.5, RED, { gloss: .88, tight: 40 });
-        ball(off(HR, 3, 21, 8), 8, 7.4, 7, [.76, .27, .23], { gloss: .88, tight: 40 });
-        ball(off(HR, 7, 23, 11), 4.4, 4.2, 4.2, [.48, .12, .12], { gloss: .82 });
-        grip(HR);
-      } else if (kind === 'trophy') {
-        const c = off(HR, 8, 26, 3);
-        ball(c, 19, 16, 13, BRASS, { gloss: 1, tight: 46, metal: .9 }, wob);
-        ball(off(c, 0, 14, 0), 20, 5, 13.5, [.96, .79, .46], { gloss: 1, metal: .9 });
-        tube('propA', off(c, 0, -13), off(HR, 2, -2), 3.8, BRASS, { gloss: .95, metal: .9 });
-        ball(off(HR, 2, -6), 11.5, 3.8, 9.5, WALD, { gloss: .82 });
-        arc('propB', off(c, -17, 7), off(c, -28, -2), off(c, -13, -10), 2.8, BRASS, { gloss: .95, metal: .9 });
-        arc('propC', off(c, 17, 7), off(c, 28, -2), off(c, 13, -10), 2.8, BRASS, { gloss: .95, metal: .9 });
-        ball(off(c, 0, 1, 12), 5.4, 7, 2.6, RED, { gloss: .92 });
-        tube('propD', off(c, -8, -6, 12.5), off(c, 8, -6, 12.5), .9, WALD, { gloss: .8 });   // engraved line
-        grip(HR);
-      } else if (kind === 'vinyl') {
-        const c = onScreen(88, 96, 38);
-        ball(c, 34, 34, 3, [.05, .045, .045], { gloss: .12, tight: 60 });
-        ['propA', 'propB', 'propC', 'propD'].forEach((key, i) => {
-          const a0 = i * Math.PI / 2 + S.t * 1.6, pt = (a) => off(c, Math.cos(a) * 25, Math.sin(a) * 25, 3);
-          arc(key, pt(a0), pt(a0 + Math.PI / 4), pt(a0 + Math.PI / 2), .7, [.44, .40, .36], { gloss: .9 });
-        });
-        ['propE', 'propF', 'propG', 'propH'].forEach((key, i) => {
-          const a0 = i * Math.PI / 2 - S.t * 1.6, pt = (a) => off(c, Math.cos(a) * 18, Math.sin(a) * 18, 3);
-          arc(key, pt(a0), pt(a0 + Math.PI / 4), pt(a0 + Math.PI / 2), .6, [.36, .33, .30], { gloss: .9 });
-        });
-        ball(off(c, 0, 0, 2.6), 10, 10, 2.4, [.80, .43, .20], { gloss: .88 });
-        tube('propA', off(c, -8, 4, 5.2), off(c, 8, 4, 5.2), .9, CREAM, { gloss: .85 });
-        tube('propB', off(c, -6, -3, 5.2), off(c, 6, -3, 5.2), .9, CREAM, { gloss: .85 });
-        ball(off(c, 0, 0, 4.8), 2.8, 2.8, 1.8, CREAM, { gloss: .85 });
-      } else if (kind === 'mug') {
-        const c = off(HR, 8, 6, 3);
-        ball(c, 13.5, 15.5, 13.5, CREAM, { gloss: .92, tight: 42 });
-        ball(off(c, 0, -5, 0), 13.9, 5.2, 13.9, WAL, { gloss: .88 });
-        ball(off(c, 0, 14, 0), 11, 3.2, 11, [.23, .13, .07], { gloss: .96, tight: 52 });
-        arc('propA', off(c, 12.5, 7), off(c, 24, 0), off(c, 12.5, -8), 3.1, CREAM, { gloss: .92 });
-        arc('propB', off(c, -4, 19, 4), off(c, -7, 27, 4), off(c, -3, 34, 4), 1.5, [.92, .90, .86], { gloss: .5 });   // steam curls
-        arc('propC', off(c, 5, 19, 4), off(c, 2, 28, 4), off(c, 6, 35, 4), 1.5, [.92, .90, .86], { gloss: .5 });
-        grip(HR);
-      } else if (kind === 'bottle') {
-        const d = norm([F * .58, .82, .12]), ang = Math.atan2(d[1], d[0]) - Math.PI / 2, c = add(HR, mul(d, 21 * kk)), at = (t) => add(c, mul(d, t * kk));
-        ball(c, 13, 22, 13, [.62, .78, .88], { gloss: 1, tight: 52 }, ang);
-        ball(at(5), 11.4, 16, 11.4, [.30, .55, .78], { gloss: .95, tight: 48 }, ang);
-        ball(at(1), 13.4, 7, 13.4, CREAM, { gloss: .85 }, ang);
-        ball(at(-19), 9.5, 8, 9.5, [.62, .78, .88], { gloss: 1, tight: 52 }, ang);
-        ball(at(-26), 5.4, 7, 5.4, [.55, .72, .84], { gloss: 1, tight: 52 }, ang);
-        ball(at(-32), 6, 4, 6, BRASS, { gloss: .95, metal: .8 }, ang);
-        tube('propA', add(at(16), [-7 * kk, 0, 9 * kk]), add(at(-14), [-5 * kk, 0, 9 * kk]), 1.2, [.95, .98, 1], { gloss: 1 });
-        for (let i = 0; i < 3; i++) { const bt = 14 - ((S.t * 10 + i * 9) % 26); ball(add(at(bt), [Math.sin(S.t * 7 + i * 2.1) * 3.5 * kk, 0, 10 * kk]), 2, 2, 1.4, [.9, .96, 1], { gloss: 1 }); }
-        grip(HR);
-      } else if (kind === 'cap') {
-        lag = [0, 0, 0];
-        ball(xf(body, [0, 43, 6]), 31, 16.5, 29, WAL, { gloss: .82, tight: 38 });
-        ball(xf(body, [0, 34, 36]), 22, 4.2, 18, WALD, { gloss: .82 });
-        ball(xf(body, [0, 58, 6]), 5.2, 4.2, 5.2, BRASS, { gloss: .92, metal: .8 });
-        ball(xf(body, [0, 33, 10]), 31.5, 5.2, 29.5, RED, { gloss: .82 });
-        tube('propA', xf(body, [-28, 46, 24]), xf(body, [28, 46, 24]), 1.4, BRASS, { gloss: .9, metal: .7 });   // stitched seam
-      } else if (kind === 'book') {
-        const c = onScreen(50, 108, 38), ang = -.08 + wob;
-        ball(c, 26, 32, 4.5, WAL, { gloss: .82, tight: 38 }, ang);
-        ball(off(c, 2, 0, 3.4), 22.5, 28.5, 3.8, CREAM, { gloss: .72 }, ang);
-        tube('propA', off(c, -23, 27, 5.5), off(c, -23, -27, 5.5), 2.8, WALD, { gloss: .82 });
-        tube('propB', off(c, -10, 13, 7.6), off(c, 14, 13, 7.6), 1.2, BRASS, { gloss: .9, metal: .7 });
-        tube('propC', off(c, -10, 5, 7.6), off(c, 10, 5, 7.6), 1.2, BRASS, { gloss: .9, metal: .7 });
-        ball(off(c, 2, -15, 7.6), 6.4, 6.4, 2.2, RED, { gloss: .88 });
-        grip(HL); grip(HR);
-      }
-    };
-    drawProp('back');
+    /* ── held props: real little meshes (see mascot-props.js), in the same walnut/brass world as the deck ──
+       Drawn in two passes around the coat: back (the headphone band) goes behind the fur, front (the object itself) in front,
+       with depth, so a prop overlaps the body and the paws the way a real thing would. Held props sit outside the body
+       silhouette, trail a touch behind movement and bounce on the beat, so they read as carried things. */
+    const drawNew = (layer) => { if (!pc) return; gl.depthMask(true); try { drawNewProp(pk, layer, pc); } catch (e) { if (!S.propWarn) { S.propWarn = 1; console.warn('static: prop failed', pk, e); } } gl.depthMask(false); };
+    drawNew('back'); furSetup();
     for (const f of furList.slice().sort((a, b) => a.z - b.z)) fur(f.m, f.part, f.model, f.part === 6 ? 8 : layers, f.palm || 0);
-    drawProp('front');
+    drawNew('front');
     {
       const pr = G.prog.strand; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); setModel(pr, body); palette(pr); gl.uniform1i(pr.u('uNoise'), 0);
       gl.uniform1f(pr.u('uPuff'), uPuff); gl.uniform1f(pr.u('uTime'), S.t); gl.uniform1f(pr.u('uBreeze'), uBreeze); gl.uniform1f(pr.u('uTint'), uTint);

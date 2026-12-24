@@ -297,12 +297,33 @@ in vec3 vN, vRest;
 in vec4 vData;
 uniform vec3 uColor, uGlow;
 uniform vec3 uSurf;                   // gloss strength, gloss tightness, metal
+uniform vec4 uMat;                    // surface: kind (0 plain, 1 wood, 2 sunburst wood, 3 leather and cloth, 4 record, 5 glass), pattern scale, amount, opacity
 uniform int uGrille;
 out vec4 o;
+float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 void main() {
   vec3 n = normalize(vN);
   vec3 base = toLin(uColor);
+  float alpha = uMat.w, kind = uMat.x;
+  vec3 q = vRest * uMat.y;
   if (uGrille == 1) base *= 0.55 + 0.45 * step(0.30, abs(fract(vData.z * 3.6) - 0.5)) * step(0.22, abs(fract(vData.y * 3.6) - 0.5)) + 0.2;
+  if (kind > 0.5 && kind < 2.5) {                    // wood: long streaks of grain, a few darker growth lines
+    float g = vn(vec3(q.x * 0.55, q.y * 0.07, q.z * 0.55)) * 2.2 + vn(vec3(q.x * 2.6, q.y * 0.35, q.z * 2.6)) * 0.7;
+    float ring = abs(fract(g * 2.4) - 0.5) * 2.0;
+    base *= (0.80 + 0.30 * ring) * (0.92 + 0.16 * vn(q * 3.1 + 7.0));
+    if (kind > 1.5) base = mix(base * vec3(0.26, 0.10, 0.04), base * vec3(1.18, 1.0, 0.80), smoothstep(0.0, max(uMat.z, 0.05), vData.w));   // sunburst: dark edge, amber heart
+  } else if (kind > 2.5 && kind < 3.5) {             // leather, cloth, rubber: a fine tooth that catches the light
+    n = normalize(n + (vec3(vn(q * 5.0), vn(q * 5.0 + 11.0), vn(q * 5.0 + 23.0)) - 0.5) * uMat.z);
+    base *= 0.88 + 0.24 * vn(q * 2.0);
+  } else if (kind > 3.5 && kind < 4.5) {             // record: fine grooves with a sheen that turns
+    float rr = length(vRest.xz) * uMat.y;
+    base *= 0.74 + 0.26 * step(0.5, fract(rr * 1.7));
+  }
   vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
   float spec = pow(max(dot(r, KEY), 0.0), uSurf.y) * uSurf.x + pow(max(dot(r, BACK), 0.0), 6.0) * uSurf.x * 0.35;
   vec3 lit = shade(base, n, 1.0);
@@ -311,7 +332,8 @@ void main() {
     lit = mix(lit, base * env, uSurf.z);
   }
   lit += vec3(1.0, 0.94, 0.82) * spec + vec3(1.0, 0.62, 0.30) * rimTerm(n) * 0.35 + uGlow;
-  o = vec4(toSrgb(lit), 1.0);
+  if (kind > 4.5) alpha = clamp(alpha + pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2) * 0.55 + spec * 0.9, 0.0, 1.0);   // glass: clear in the middle, bright at the edges and glints
+  o = vec4(toSrgb(lit) * alpha, alpha);
 }`;
 
 /* the eyes: big, wet and alive. Lids follow the same numbers the mood system always produced */
