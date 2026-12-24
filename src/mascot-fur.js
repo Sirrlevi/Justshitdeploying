@@ -14,6 +14,7 @@ export const COATS = {
 };
 
 const TAU = Math.PI * 2, STRIDE = 16, HALF = 140, CY = 21, EYE_DIST = 620;
+const WRITE_YAW = 1.0;      // how far the body turns toward the writing while it chalks the visitor's name (radians, about 57 degrees)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const R = (a, b) => a + Math.random() * (b - a);
@@ -265,7 +266,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     /* pacing: half rate while it is only breathing and blinking, and a lighter coat on a device that can't keep up */
     S.slow = p.dt > .028 ? S.slow + p.dt : Math.max(0, S.slow - p.dt * 2);
     if (S.slow > 2.5 && S.quality > .55) { S.quality -= .15; S.slow = 0; }
-    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.mon > .03 || p.mic > .03 || (p.prop && p.prop.k > .03) || p.kick || Math.hypot(p.x - S.px, p.y - S.py) > .5;
+    const busy = p.walking || p.held || p.grip || p.petting || p.playing || p.dizzy || p.spin > 0 || p.chalk || p.mon > .03 || p.mic > .03 || (p.prop && p.prop.k > .03) || p.kick || Math.hypot(p.x - S.px, p.y - S.py) > .5;
     S.skip = !busy && !S.skip && S.px !== null;
     if (S.skip) { S.owed = p.dt || 0; return; }
     const dt = clamp((p.dt || .016) + S.owed, .001, .05), ease = (rate) => 1 - Math.exp(-dt * rate); S.owed = 0;
@@ -285,6 +286,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     let yawT = walkYaw + p.look[0] * (p.walking ? .14 : .40);
     if (p.grip) yawT = p.face * .34;
     if (p.sleeping) yawT = p.face * .24;
+    if (p.write) yawT = p.face * WRITE_YAW + p.look[0] * .08;           // chalking on the desk: the whole body turns to the writing, the way people face a board
     S.yaw += (yawT - S.yaw) * ease(7);
     const pitchT = p.look[1] * .22 + (p.sleeping ? .17 : 0) + (p.mood === 'sad' ? .15 : 0) - (p.mood === 'smug' ? .10 : 0);
     S.pitch += (pitchT - S.pitch) * ease(6);
@@ -463,7 +465,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     // eyes
     {
       const pr = G.prog.eye; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); gl.uniform1i(pr.u('uNoise'), 0);
-      gl.uniform2f(pr.u('uLook'), clamp(p.look[0] * 1.15, -1, 1), clamp(-p.look[1] * 1.15, -1, 1));
+      gl.uniform2f(pr.u('uLook'), clamp(p.look[0] * 1.15 * (p.write ? .3 : 1), -1, 1), clamp(-p.look[1] * 1.15, -1, 1));      // the head already faces the writing, so the pupils stay near the middle
       gl.uniform4f(pr.u('uLid'), p.cover, (p.lidTilt * Math.PI) / 180, p.low, p.pup);
       gl.uniform3fv(pr.u('uLidCol'), rgb(pal.base).map((v, i) => lerp(v, rgb(pal.cream)[i], .38)));
       gl.uniform3fv(pr.u('uDeep'), rgb(pal.deep)); gl.uniform3fv(pr.u('uIris'), rgb(pal.iris));
