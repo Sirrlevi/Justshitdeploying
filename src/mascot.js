@@ -184,7 +184,8 @@ const PRIYA_LINES = {
   forgive: ['…okay fine. i forgive you~', 'hmph. okay, i’m listening.', 'you said sorry? okay… i’m not mad anymore~', 'aww, okay. come here~'],
   nakhra: ['hmph!', 'uff!', 'not talking to you!', 'hmph hmph hmph!'],
 };
-let priyaMode = false;
+let priyaMode = false, priyaIntroOn = false;
+const priyaTheme = () => document.documentElement.classList.contains('priya');   // the theme is actually on screen (priyaMode turns on earlier, for the praise)
 const bags = {};
 const L = (k, t) => { const src = (priyaMode && PRIYA_LINES[k]) || LINES[k]; const bk = (priyaMode ? 'p:' : '') + k; const b = bags[bk] || (bags[bk] = { q: [], last: '' }); if (!b.q.length) { b.q = [...src].sort(() => Math.random() - .5); if (b.q.length > 1 && b.q[b.q.length - 1] === b.last) b.q.reverse(); } b.last = b.q.pop(); return t ? b.last.replace('{t}', t) : b.last; };
 const SVG = `<svg viewBox="-20 -14 140 140" aria-hidden="true" focusable="false"><defs>
@@ -279,7 +280,7 @@ export function initMascot(S, audio, api) {
   /* walks and hops are promises that the frame loop settles. They are tracked, so interrupt() (or a grab) can never leave one hanging: a hanging one froze the whole behaviour loop for good */
   const mover = (fn) => new Promise((res0, rej0) => { const h = { rej: rej0 }; pendMove.add(h); fn((v) => { pendMove.delete(h); progressAt = performance.now(); res0(v); }, (e) => { pendMove.delete(h); rej0(e); }); });
   // while it signs a name, taps and reactions wait their turn. force is only for real emergencies: picked up, stuck, or the page closing
-  const interrupt = (force) => { if (writingDoodle && !force) return; gen++; M.prop = null; pend.forEach((p) => { clearTimeout(p.t); p.rej('x'); }); pend.clear(); pendMove.forEach((h) => h.rej('x')); pendMove.clear(); };
+  const interrupt = (force) => { if ((writingDoodle || priyaIntroOn) && !force) return; gen++; M.prop = null; pend.forEach((p) => { clearTimeout(p.t); p.rej('x'); }); pend.clear(); pendMove.forEach((h) => h.rej('x')); pendMove.clear(); };
   const measure = () => { size = btn.offsetWidth || 72; BW = size * .4; BH = size * .88; };
   const inV = (x, y) => x >= BW + 6 && x <= innerWidth - BW - 6 && y >= BH + 6 && y <= innerHeight - 6;
 
@@ -315,7 +316,9 @@ export function initMascot(S, audio, api) {
        scatter left it with two or three: he kept hopping between the same ones) */
     const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95);
     for (let y = BH + 8; y < innerHeight - 6; y += gy) for (let x = BW + 8; x < innerWidth - BW - 6; x += gx) add(x + R(-gx * .3, gx * .3), y + R(-gy * .3, gy * .3), 'floor');
-    const sc = $('#scene')?.getBoundingClientRect(); if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
+    const sc = $('#scene')?.getBoundingClientRect();
+    if (sc && priyaTheme()) add(sc.left + sc.width * .705, sc.top + sc.height * .185, 'home');   // the bunny's spot: upper right, above the deck, as in the prototype
+    else if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
     return out;
   }
   const goTo = (p, g, jump) => { act('goto', Math.round(p.x) + ',' + Math.round(p.y) + ':' + (p.kind || '') + ' from ' + Math.round(M.x) + ',' + Math.round(M.y)); const path = plan({ x: M.x, y: M.y }, p, rects()); if (!path) { if (jump && Math.hypot(p.x - M.x, p.y - M.y) > 140) leapAt = Math.max(leapAt, performance.now() + R(35000, 65000)); return jump ? hop(p.x, p.y, g, 700 + Math.hypot(p.x - M.x, p.y - M.y) * .8) : Promise.reject('x'); } return mover((res, rej) => { if (M.go) M.go.rej('x'); M.go = { path, i: 1, res, rej, g, t0: performance.now() }; }); };   // no walkable way (e.g. the deck spans the phone): hop over it
@@ -348,21 +351,24 @@ export function initMascot(S, audio, api) {
 
   /* ── speech cards ── one walnut-and-brass card with one soft tail for every mood; colours and mood lettering live in styles.css */
   function shape(w, h, tip) {
-    const m = 26, l = m + .5, t = m + .5, r = m + w - .5, b = m + h - .5, rr = cl((h - 14) / 2, 8, 15);
+    const pill = priyaTheme();   // her bubble is a soft pill with a longer tail, as in the prototype
+    const m = 26, l = m + .5, t = m + .5, r = m + w - .5, b = m + h - .5, rr = pill ? cl(h / 2 - 2, 12, 27) : cl((h - 14) / 2, 8, 15);
     const out = [t - tip.y, tip.x - r, tip.y - b, l - tip.x], side = out.indexOf(Math.max(...out)), flat = side % 2 === 0;   // the edge facing the pet: top, right, bottom, left
     const [ex, ey] = [[1, 0], [0, 1], [-1, 0], [0, -1]][side], nx = ey, ny = -ex, room = Math.min(rr + 8, (flat ? w : h) / 2);
     const bx = flat ? cl(tip.x, l + room, r - room) : side === 1 ? r : l, by = flat ? (side ? b : t) : cl(tip.y, t + room, b - room);
-    const lean = cl(((tip.x - bx) * ex + (tip.y - by) * ey) * .4, -6, 6), p = (u, v) => `${(bx + ex * u + nx * v).toFixed(1)} ${(by + ey * u + ny * v).toFixed(1)}`;
-    const tail = (i) => (i === side ? `L${p(-7.5, 0)}Q${p(lean * .3 - 3.2, 1.8)} ${p(lean - 1.8, 7.4)}Q${p(lean, 10.2)} ${p(lean + 1.8, 7.4)}Q${p(lean * .3 + 3.2, 1.8)} ${p(7.5, 0)}` : '');
+    const lean = cl(((tip.x - bx) * ex + (tip.y - by) * ey) * .4, pill ? -11 : -6, pill ? 11 : 6), p = (u, v) => `${(bx + ex * u + nx * v).toFixed(1)} ${(by + ey * u + ny * v).toFixed(1)}`;
+    const tl = pill ? 17 : 10.2, tw = pill ? 9.5 : 7.5;
+    const tail = (i) => (i === side ? `L${p(-tw, 0)}Q${p(lean * .3 - tw * .42, tl * .18)} ${p(lean - tw * .24, tl * .72)}Q${p(lean, tl)} ${p(lean + tw * .24, tl * .72)}Q${p(lean * .3 + tw * .42, tl * .18)} ${p(tw, 0)}` : '');
     const d = `M${l + rr} ${t}${tail(0)}H${r - rr}A${rr} ${rr} 0 0 1 ${r} ${t + rr}${tail(1)}V${b - rr}A${rr} ${rr} 0 0 1 ${r - rr} ${b}${tail(2)}H${l + rr}A${rr} ${rr} 0 0 1 ${l} ${b - rr}${tail(3)}V${t + rr}A${rr} ${rr} 0 0 1 ${l + rr} ${t}Z`;
-    return { svg: `<path d="${d}" fill="url(#mbubfill)" stroke="url(#mbubline)" stroke-linejoin="round"/>`, ox: bx + nx * 10 + ex * lean, oy: by + ny * 10 + ey * lean };   // ox/oy: the tail tip, which the card grows from
+    return { svg: `<path d="${d}" fill="url(#mbubfill)" stroke="url(#mbubline)" stroke-linejoin="round"/>`, ox: bx + nx * tl + ex * lean, oy: by + ny * tl + ey * lean };   // ox/oy: the tail tip, which the card grows from
   }
   function bestSpot(w, h, gap, avoid) {
     const rs = avoid ? rects().concat(avoid) : rects(), head = { x: M.x, y: M.y - BH * .55 }, C = [];
+    if (priyaTheme()) C.push([head.x - BW - gap - 14 - w, head.y - h / 2 - BH * .18], [head.x - BW - gap - 4 - w, head.y - h / 2]);   // her bubble sits to her left, tail pointing at her
     for (let a = 0; a < 360; a += 30) for (const e of [0, 16]) { const r = (a * Math.PI) / 180; C.push([head.x + Math.cos(r) * (w / 2 + BW + gap + e) - w / 2, head.y + Math.sin(r) * (h / 2 + BH * .62 + gap + e) - h / 2]); }
     const ov = (x, y, k) => Math.max(0, Math.min(x + w, k.r) - Math.max(x, k.l)) * Math.max(0, Math.min(y + h, k.b) - Math.max(y, k.t)); let best = { x: 6, y: 6 }, bs = 1e12;
-    for (const [x0, y0] of C) { const x = cl(x0, 6, innerWidth - w - 6), y = cl(y0, 6, innerHeight - h - 6); let s = (Math.abs(x - x0) + Math.abs(y - y0)) * 40 + Math.max(0, y + h / 2 - head.y) * .05; rs.forEach((k) => (s += ov(x, y, k) * (k.n === 'deck' ? 1.2 : k.n ? 3 : 8)));   // text matters most, then props, then the deck art
-    s += ov(x, y, { l: M.x - BW - 6, r: M.x + BW + 6, t: M.y - BH - 6, b: M.y + 4 }) * 1000; if (s < bs) { bs = s; best = { x, y }; } }
+    C.forEach(([x0, y0], ci) => { const x = cl(x0, 6, innerWidth - w - 6), y = cl(y0, 6, innerHeight - h - 6); let s = (Math.abs(x - x0) + Math.abs(y - y0)) * 40 + Math.max(0, y + h / 2 - head.y) * .05 - (priyaTheme() && ci < 2 ? 2600 : 0); rs.forEach((k) => (s += ov(x, y, k) * (k.n === 'deck' ? 1.2 : k.n ? (priyaTheme() ? .35 : 3) : 8)));   // text matters most, then props, then the deck art (her bubble may drift over the blossoms)
+    s += ov(x, y, { l: M.x - BW - 6, r: M.x + BW + 6, t: M.y - BH - 6, b: M.y + 4 }) * 1000; if (s < bs) { bs = s; best = { x, y }; } });
     return best;
   }
   function place() {
@@ -375,7 +381,7 @@ export function initMascot(S, audio, api) {
   }
   const fit = () => {
     const el = bub.querySelector('.mtx'); el.style.width = ''; const line = Math.max(tt.offsetWidth, gg.offsetWidth);
-    if (line) el.style.width = `${line + 31}px`;   // hug the widest line (15px padding a side), so wrapped text leaves no slack
+    if (line) el.style.width = `${line + (priyaTheme() ? 35 : 31)}px`;   // hug the widest line (padding a side), so wrapped text leaves no slack
     B.w = el.offsetWidth; B.h = el.offsetHeight; place();
   };
   // hiding or replacing a card fades a throwaway copy of it, so nothing just blinks out
@@ -427,7 +433,7 @@ export function initMascot(S, audio, api) {
       if (spot && spot.kind !== 'floor' && spot.kind !== 'home') settleAt(spot); else M.sit = 0;
       M.tilt = 6; M.rest = 1; arms([60, 26], [120, 26]);
       await say(L('tired'), 'sleepy', g, 500);
-      const endAt = performance.now() + R(5500, 8500), v = pick(['fan', 'sip', 'listen', 'stretch']);
+      const endAt = performance.now() + R(5500, 8500), v = pick(priyaMode ? ['fan', 'listen', 'stretch'] : ['fan', 'sip', 'listen', 'stretch']);
       if (v === 'fan') { for (let i = 0; i < 40 && playing && performance.now() < endAt; i++) { arms(null, [-125 + (i % 2) * 30, 30]); await wait(220, g); } }
       else if (v === 'sip') {
         M.rest = 3; M.ot = .05; M.wt = .5; M.prop = 'bottle'; M.tilt = -10; arms(null, [165, 28]); await say('glug glug glug…', 'think', g, 1300); M.prop = null; M.tilt = 6;   // a real water bottle, tilted up to his mouth
@@ -480,6 +486,7 @@ export function initMascot(S, audio, api) {
   async function doEmote(e, g) { if (INLINE.includes(e) || reduce) await inlineEmote(INLINE.includes(e) ? e : pick(INLINE), g); else await moves.run(e, g); }
   async function doShow(n, g) { if (n === 'flip' || n === 'moon') await egg(g, n); else await moves.run(n, g); }
   async function finale(g, only) {      // a pose to land a routine on
+    if (priyaMode && !only) { mood('shy', 2.2); hearts(); notes(); await moves.run(pick(['curtsy', 'twirl', 'giggle']), g); return; }   // she lands with a curtsy, never a trophy or dumbbells
     const k = only || pick(['tada', 'flex', 'bow']);
     if (k === 'tada') { mood('excited', 1.6); M.prop = 'trophy'; arms([-115, 32], [-65, 32]); M.sq = .45; if (!reduce) await hop(M.x, M.y, g, 460, 80); hearts(); notes(); await wait(450, g); M.prop = null; }
     else if (k === 'flex') { mood('smug', 2); M.prop = 'dumbbells'; arms([-25, 24], [-155, 24]); M.sq = .25; await wait(950, g); M.prop = null; }
@@ -508,7 +515,7 @@ export function initMascot(S, audio, api) {
   }
   async function strollAct(g, only) {      // walk somewhere new in character, or (rarely) leap across the page
     if (only === 'leap') leapAt = 0;
-    const style = travelBag.next(), q = pickStage({ leap: true }); if (!q) return danceAct(g);
+    const style = priyaMode ? pick(['strut', 'strut', 'mic']) : travelBag.next(), q = pickStage({ leap: true }); if (!q) return danceAct(g);
     act('act', 'travel:' + style + (q.walk ? '' : ':leap'));
     if (!q.walk) return leapTo(q, g);
     if (style === 'moon') { M.moon = true; arms([-35, 24], [-145, 24]); mood('smug', 2); }
@@ -780,9 +787,10 @@ export function initMascot(S, audio, api) {
       queue.length = 0; queue.push({ k: 'priyaIntro' }); interrupt(true);
     } else {
       if (priyaMode) {
-        priyaMode = false; document.documentElement.classList.remove('priya'); pet?.setCoat('toffee');
+        priyaMode = false; document.documentElement.classList.remove('priya'); pet?.setCoat('toffee'); measure();
         try { localStorage.removeItem(PRIYA_KEY); } catch { /* storage may be disabled */ }
         const rb = $('#priyaReset'); if (rb) rb.hidden = true;
+        const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', '#121110');
       }
       queue.push({ k: 'nameSaved' }); interrupt();
     }
@@ -1441,18 +1449,19 @@ export function initMascot(S, audio, api) {
     else if (k === 'chat') { mood(pick(['curious', 'happy', 'calm']), 2.6); arms([38, 34], [142, 34]); await say(L('chat'), 'say', g); M.prop = null; }
     else if (k === 'dance') { mood('happy', 3.4); const d = nextDance(); act('dance', d); M.dance = d; await wait(R(3000, 4200), g); M.dance = 0; }
     else if (k === 'emote') { const e = nextEmote(); act('emote', e); await doEmote(e, g); }
-    else if (k === 'show') { const n = showBag.next(); act('show', n); await doShow(n, g); }
+    else if (k === 'show') { const n = priyaMode ? priyaShowBag.next() : showBag.next(); act('show', n); await doShow(n, g); }
     else if (k === 'hiccup') { for (let i = 0; i < 2; i++) { M.sq = .55; await hop(M.x, M.y, g, 300, 14); blurt('hic!', 'say', 900); await wait(900, g); } }
     else if (k === 'sneeze') { mood('surprised', 1.2); arms([-70, 26], [-110, 26]); await wait(700, g); M.sq = .8; M.rot = 14; blurt('…ah… ACHOO!', 'shout', 1500); await wait(1500, g); }
     else if (k === 'scratch') { mood('happy', 2.2); arms(null, [-125, 30]); for (let i = 0; i < 6; i++) { M.Rm.ta = -125 + (i % 2) * 18; await wait(260, g); } }
-    else if (k === 'shiver') { mood('sad', 2); M.shake = 1.4; blurt('brr. cold desk.', 'think', 1600); await wait(1600, g); }
+    else if (k === 'shiver') { mood('sad', 2); M.shake = 1.4; blurt(priyaMode ? 'brr… thand lag rahi hai~' : 'brr. cold desk.', 'think', 1600); await wait(1600, g); }
     else if (k === 'tilt') { mood('curious', 2.4); M.tilt = pick([-12, 12]); await wait(2000, g); M.tilt = 0; }
+    else if (k === 'proud' && priyaMode) { mood('sassy', 2.6); hearts(); await moves.run('hairflip', g); await say(pick(['bow theek hai na? 💕', 'cute lag rahi hoon na~', 'headphones suit karte hain mujhe~']), 'sly', g); }
     else if (k === 'proud') { mood('smug', 2.6); M.prop = 'shades'; arms([-30, 24], [-150, 24]); await say(pick(['i look good today.', 'strong. handsome. a little round.', 'still got it.']), 'sly', g); M.prop = null; }
     else await say(L('sing'), 'think', g, 900);
     await wait(R(1200, 2600), g);
   }
   async function wander(g) {
-    if (!reduce && Math.random() < .08) return shove(g);
+    if (!priyaMode && !reduce && Math.random() < .08) return shove(g);   // she never shoves the furniture around
     if (!reduce && Math.random() < .05) return lounge(g);
     const t = reduce ? null : pickStage({ leap: true }); if (!t) { await antic(g); return; }
     act('wander', t.kind + (t.walk ? '' : ':leap'));
@@ -1460,50 +1469,73 @@ export function initMascot(S, audio, api) {
     M.sit = t.kind === 'edge' || t.kind === 'deck' ? 1 : 0;
     for (let i = 0, n = 1 + ((R(0, 2)) | 0); i < n; i++) await antic(g);
   }
-  /* ── Priya: the special name — praise, then the whole world becomes blush & rose-gold ── */
+  /* ── Priya: the special name — a good 8–15 seconds of praise, then the whole world becomes blush & rose-gold ── */
   const PRIYA_PRAISE = [
-    'wait… Priya? as in, literally the prettiest name a girl could ever have?',
-    'no but seriously — Priya sounds like soft music and sunshine at the same time.',
-    'the kind of name that makes flowers jealous and the moon go “aww”~',
-    'okay, a name this lovely deserves a new little world. watch this ✨'
+    'wait… Priya?',
+    'wow. that might be the most beautiful name a girl could ever have.',
+    'Priya sounds like soft music, sunshine and a little bit of magic~',
+    'flowers get jealous of a name like that. honestly, same.',
+    'okay… a name this lovely deserves its own little world. watch this ✨'
   ];
-  let priyaSkip = false, priyaRooth = false, nakhraAt = performance.now() + 55000;
+  let priyaRooth = false, nakhraAt = performance.now() + 55000;
   function revealPriyaTheme() {
     const root = document.documentElement, first = !root.classList.contains('priya');
     root.classList.add('priya');
-    pet?.setCoat('priya');
+    pet?.setCoat('priya'); measure();
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', '#f6dfe4');
     const rb = $('#priyaReset'); if (rb) rb.hidden = false;
     markStored('local', PRIYA_KEY, '1');
     if (!first || reduce) return;
     root.classList.remove('priya-revealing'); void root.offsetWidth; root.classList.add('priya-revealing');
-    setTimeout(() => root.classList.remove('priya-revealing'), 2600);
+    setTimeout(() => root.classList.remove('priya-revealing'), 2800);
     const b = Object.assign(document.createElement('div'), { className: 'priya-bloom' }); b.setAttribute('aria-hidden', 'true'); document.body.append(b); setTimeout(() => b.remove(), 2400);
+    for (let i = 0; i < 26; i++) {   // petals drifting down through the bloom
+      const p = Object.assign(document.createElement('i'), { className: 'priya-petal' }); p.setAttribute('aria-hidden', 'true');
+      p.style.cssText = `--x:${R(2, 96).toFixed(1)}vw;--s:${R(9, 19).toFixed(0)}px;--d:${R(2.6, 4.6).toFixed(2)}s;--dl:${R(0, 1.1).toFixed(2)}s;--dx:${R(-90, 90).toFixed(0)}px;--r:${R(200, 560).toFixed(0)}deg`;
+      document.body.append(p); setTimeout(() => p.remove(), 6200);
+    }
     for (let i = 0; i < 16; i++) setTimeout(() => hearts(), i * 110);
   }
+  async function priyaSettle(g) {      // twirl up to her spot above the deck and sit there, as in the prototype
+    const home = spots(rects()).find((s) => s.kind === 'home');
+    mood('excited', 3); arms([-115, 32], [-65, 32]); M.sq = .5; hearts();
+    if (home && !reduce && Math.hypot(home.x - M.x, home.y - M.y) > 24) { M.sp = 1; await hop(home.x, home.y, g, 950, 110); }
+    else if (home) { M.x = home.x; M.y = home.y; }
+    M.sit = 1; M.face = -1; M.sq = .45; hearts(); arms(...REST);
+  }
   async function priyaIntro(g) {
-    priyaSkip = false;
-    mood('shy', 3); hearts(); arms([-35, 24], [-145, 24]);
-    setChip('reveal the cute theme ✨', [['reveal now', () => { priyaSkip = true; interrupt(); queue.push({ k: 'priyaReveal' }); }]], 0);
+    priyaIntroOn = true;
+    let revealed = false;
     try {
-      for (let i = 0; i < PRIYA_PRAISE.length && !priyaSkip; i++) {
-        const last = i === PRIYA_PRAISE.length - 1;
-        if (i === 0) { hearts(); arms([-35, 24], [-145, 24]); }
-        else if (i === 1) { mood('bliss', 2); arms([-52, 44], [-128, 44]); hearts(); }
-        else if (i === 2) { mood('shy', 2); arms([-60, 30], [-60, 30]); hearts(); }
-        const p = say(PRIYA_PRAISE[i], 'say', g, 0, false, true);
-        if (last) { await wait(1900, g); if (!priyaSkip) { revealPriyaTheme(); M.sq = .5; mood('excited', 3); arms([-115, 32], [-65, 32]); } }
-        await p;
-        if (!last) await wait(120, g);
+      mood('shy', 3); hearts(); arms([-35, 24], [-145, 24]);
+      const poses = [
+        () => { mood('surprised', 2); hearts(); arms([-35, 24], [-145, 24]); },
+        () => { mood('bliss', 2.6); arms([-52, 44], [-128, 44]); hearts(); },
+        () => { mood('shy', 2.6); arms([-60, 30], [-60, 30]); hearts(); },
+        () => { mood('happy', 2.6); arms([-70, 28], [-110, 28]); hearts(); },
+        () => { mood('excited', 2.6); arms([-115, 32], [-65, 32]); hearts(); },
+      ];
+      for (let i = 0; i < PRIYA_PRAISE.length; i++) {
+        poses[i](); M.glad = 1;
+        await say(PRIYA_PRAISE[i], 'say', g, 0, true, true);
+        if (i < PRIYA_PRAISE.length - 1) await wait(1050, g);   // let each compliment land before the next
       }
-    } finally { hideChip(); }
-    if (!priyaSkip) { mood('happy', 3); await say('ta-da! ✨ dekho — tumhara naya little world. hi Priya 💕', 'say', g, 900, false, true); }
-    if (!playing && !tourOn) offer();
+      await wait(650, g);
+      revealPriyaTheme(); revealed = true;                       // theme and bunny transform together, after the praise
+      await priyaSettle(g);
+      mood('happy', 3);
+      await say('ta-da! ✨ dekho — tumhara naya little world. hi Priya 💕', 'say', g, 900, true, true);
+      await wait(700, g);
+      mood('dreamy', 3); hearts();
+      await say('do headphones dream?', 'think', g, 1700);
+    } finally { if (!revealed && priyaMode) revealPriyaTheme(); priyaIntroOn = false; }   // grabbed mid-praise: the theme still arrives
+    setTimeout(() => { if (priyaTheme() && !playing && !tourOn) offer(); }, 30000);
   }
   async function priyaReveal(g) {
-    revealPriyaTheme(); hearts(); M.sq = .5; mood('excited', 3); arms([-115, 32], [-65, 32]);
-    await say('ta-da! ✨ dekho — tumhara naya little world. hi Priya 💕', 'say', g, 900, false, true);
-    if (!playing && !tourOn) offer();
+    revealPriyaTheme(); await priyaSettle(g);
+    mood('happy', 3);
+    await say('ta-da! ✨ dekho — tumhara naya little world. hi Priya 💕', 'say', g, 900, true, true);
+    setTimeout(() => { if (priyaTheme() && !playing && !tourOn) offer(); }, 30000);
   }
   async function priyaNakhra(g) {       // rooth gayi: turns away and sulks until you tap or pet her (manao)
     priyaRooth = true; const was = M.face; M.face = -(was || 1); M.tilt = 12; M.sit = 1; mood('pout', 6); arms([60, 26], [120, 26]);
@@ -1620,7 +1652,15 @@ export function initMascot(S, audio, api) {
     if (queue.length) return run(queue.shift(), g);
     if (!welcomed) {
       welcomed = true; mood('happy', 3); arms(null, [-62, 30]);
-      await say(visitorName ? (priyaMode ? `hey ${visitorName}! good to see you again ✨` : `hey, ${visitorName}! good to see you again.`) : L('hi'), 'say', g, 1000);
+      if (priyaTheme()) {   // she is already sitting in her spot; the first thing she wonders is the prototype line
+        M.sit = 1; M.face = -1; hearts();
+        await say('do headphones dream?', 'think', g, 1600);
+        if (!visitorConsent) { openNamePanel(); return; }
+        void sendVisitReport();
+        setTimeout(() => { if (priyaTheme() && !playing && !tourOn) offer(); }, 30000);
+        return;
+      }
+      await say(visitorName ? `hey, ${visitorName}! good to see you again.` : L('hi'), 'say', g, 1000);
       if (!visitorConsent) { openNamePanel(); return; }
       void sendVisitReport();
       offer(); return;
@@ -1630,7 +1670,7 @@ export function initMascot(S, audio, api) {
     if (priyaMode && !reduce && now > nakhraAt && quiet > 13000 && now - born > 30000 && !tourOn && !raging && !curious && !op && !drag && !M.petting && !M.sleep && !chipExp && namePanel.hidden && !writingDoodle && !M.go) {
       nakhraAt = now + R(45000, 85000); act('act', 'nakhra'); return priyaNakhra(g);       // rooth gayi: ignore her and she sulks until you come make up
     }
-    if (!torchVisited && !torchInProgress && torchTries < 3 && now > torchBackoff && now - born > 22000 && quiet > 9000 && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep) {
+    if (!priyaMode && !torchVisited && !torchInProgress && torchTries < 3 && now > torchBackoff && now - born > 22000 && quiet > 9000 && !tourOn && !pr && !raging && !curious && !op && !drag && !M.petting && !M.sleep) {
       torchRolls++;
       if ((!torchSeenEver && torchRolls >= 4) || Math.random() < (torchSeenEver ? .045 : .16)) {
         if (await torchEaster(g)) { creditChip(); return; }             // if it could not run, carry on with normal life instead of retrying
@@ -1904,7 +1944,8 @@ export function initMascot(S, audio, api) {
   const eggBag = makeBag(['moon', 'flip', 'mime', 'cartwheel', 'slide', 'hero', 'bow', 'idea', 'belly', ...EMOTES, 'garba', 'shuffle', 'salsa', 'freeze', 'mirror', 'boo', 'guitar']);
   function pickEgg() {      // every surprise comes round once before any repeats, and only the ones that suit the moment (no guitar in a slow song, no mirror while music plays)
     if (new Date().getHours() < 5 && !midnightDone && Math.random() < .35) return 'midnight';
-    const can = (n) => (priyaMode && (n === 'boo' || n === 'mime' || n === 'guitar') ? false : n === 'mirror' ? !playing && !S.motor && S.arm.mode === 'parked' && !!$('#record') : n === 'boo' ? !playing : n === 'guitar' ? playing && beat.mood !== 'chill' && beat.mood !== 'moody' : !reduce);
+    const PRIYA_EGGS = ['bow', 'idea', 'belly', 'mirror', 'kiss', 'hearthands', 'chefkiss', 'namaste', 'victory', 'salsa'];
+    const can = (n) => (priyaMode && !PRIYA_EGGS.includes(n) ? false : n === 'mirror' ? !playing && !S.motor && S.arm.mode === 'parked' && !!$('#record') : n === 'boo' ? !playing : n === 'guitar' ? playing && beat.mood !== 'chill' && beat.mood !== 'moody' : !reduce);
     const n = eggBag.next((x) => (can(x) ? 1 : 0)); return can(n) ? n : null;
   }
   async function egg(g, n) {
@@ -1960,9 +2001,9 @@ export function initMascot(S, audio, api) {
     if (e.target.closest && e.target.closest('input,textarea')) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (key === KON[kn]) { kn++; if (kn > 4 && key.startsWith('Arrow')) e.preventDefault(); if (kn === KON.length) { kn = 0; if (!tourOn && !pr) { queue.push({ k: 'egg', n: 'konami' }); interrupt(); } } }      // once ↑↑↓↓ is typed the next arrows belong to the code, not to the track skipper
+    if (key === KON[kn]) { kn++; if (kn > 4 && key.startsWith('Arrow')) e.preventDefault(); if (kn === KON.length) { kn = 0; if (!tourOn && !pr && !priyaMode) { queue.push({ k: 'egg', n: 'konami' }); interrupt(); } } }      // once ↑↑↓↓ is typed the next arrows belong to the code, not to the track skipper
     else kn = key === KON[0] ? 1 : 0;
-    if (e.key.length === 1 && /[a-z]/i.test(e.key)) { word = (word + key).slice(-8); for (const w in WORDS) if (word.endsWith(w)) { word = ''; if (!tourOn && !pr) { queue.push({ k: 'egg', n: WORDS[w] }); interrupt(); } break; } }
+    if (e.key.length === 1 && /[a-z]/i.test(e.key)) { word = (word + key).slice(-8); for (const w in WORDS) if (word.endsWith(w)) { word = ''; const n = WORDS[w]; if (!tourOn && !pr && !(priyaMode && ['moon', 'flip', 'guitar', 'boo', 'garba', 'shuffle', 'freeze', 'flexpose', 'fingerguns', 'micdrop'].includes(n))) { queue.push({ k: 'egg', n }); interrupt(); } break; } }
   }, { capture: true });
 
   /* ── frame: smooth everything, then write the SVG ── */
@@ -2011,7 +2052,8 @@ export function initMascot(S, audio, api) {
     M.o += (M.ot - M.o) * (1 - Math.pow(1e-4, dt)); M.w += (M.wt - M.w) * k; M.glad = Math.max(0, M.glad - dt * .8); M.sp = Math.max(0, M.sp - dt * 1.3); M.shake = Math.max(0, M.shake - dt);
     if (!playing && !B && !M.hold && !M.go) { M.ot = Math.max(0, M.ot - dt); }
     M.mic = tb ? 0 : M.mic + ((M.micT && !M.prop && !DANCE_PROP[M.dance] ? 1 : 0) - M.mic) * k;
-    const propWant = tb || M.sleep ? null : M.prop || DANCE_PROP[M.dance] || (priyaMode ? 'phonesP' : null);   // props pop in/out with a little overshoot, like the mic (Priya wears her pink headphones)
+    const danceProp = priyaTheme() && DANCE_PROP[M.dance] === 'headphones' ? 'phonesP' : DANCE_PROP[M.dance];
+    const propWant = tb || M.sleep ? null : M.prop || danceProp || (priyaTheme() ? 'phonesP' : null);   // props pop in/out with a little overshoot, like the mic (her pink headphones arrive with the theme, not during the praise)
     if (propWant !== M.propShown) { M.propK = Math.max(0, M.propK - dt * 7); if (M.propK <= .02) { M.propShown = propWant; } }
     else M.propK = Math.min(1, M.propK + dt * 5.5);
     // face: the current mood decides lids, brows, mouth curve and pupils; blinking is a lid, so every mood blinks in its own way
@@ -2183,8 +2225,8 @@ export function initMascot(S, audio, api) {
     if (!M.sleep && !drag && M.mode !== 'held' && now - progressAt > 25000) revive('no progress for 25 s');
   }, 1000);
 
-  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home' && s.kind !== 'prop')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
-  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' || s0.kind === 'deck' ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
+  measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (priyaTheme() && home ? home : home && Math.random() < .5 ? home : pick(sp.filter((s) => s.kind !== 'home' && s.kind !== 'prop')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
+  M.x = s0.x; M.y = s0.y; M.sit = priyaTheme() || s0.kind === 'edge' || s0.kind === 'deck' ? 1 : 0; if (priyaTheme()) M.face = -1; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
   if (location.search.includes('debug')) window.__static = { M, get pr() { return pr; }, get priya() { return priyaMode; }, nakhra: () => { nakhraAt = 0; queue.push({ k: 'nakhra' }); interrupt(); }, get dbg() { return { priyaMode, now: performance.now(), nakhraAt, born, quiet: performance.now() - idleAt, chipExp, chipHidden: chip.hidden, queue: queue.length, welcomed, rooth: priyaRooth, sleep: !!M.sleep, mode: M.mode, petting: !!M.petting, curious, op, raging, tourOn, writing: writingDoodle, go: !!M.go, nameHidden: namePanel.hidden }; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, runAct: (c, n) => { queue.push({ k: 'dbgact', c, n }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get phase() { return phase; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
   return () => { smash.clear(); moves.clear(); chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); glow.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
