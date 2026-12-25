@@ -187,6 +187,39 @@ export function createMoves(h) {
       await h.wait(80, g);
     },
 
+    /* ── Priya's girly set-pieces (her own personality: twirls, curtsies, hair flips, giggles, sass and a cute huff) ── */
+    async twirl(g) {
+      M.sit = 0; h.mood('excited', 3); h.arms([178, 42], [2, 42]); M.sq = .35; await h.wait(160, g);
+      for (let i = 0; i < 2; i++) { if (!h.reduce) M.sp = 1; h.hearts(); h.notes(); const hp = quiet(h.hop(M.x, M.y, g, 520, i ? 46 : 70)); await h.wait(240, g); await hp; M.sq = .55; }
+      h.arms([-115, 32], [-65, 32]); h.hearts(); await h.wait(320, g);
+    },
+    async curtsy(g) {
+      M.sit = 0; h.exact(true); h.mood('shy', 3); h.arms([40, 26], [140, 26]); await h.wait(220, g);
+      h.arms([78, 22], [102, 22]); M.sq = .62;
+      await tween(520, g, (e) => { M.pose = 10 * e; }, ez.io); h.hearts(); await h.wait(520, g);
+      await tween(460, g, (e) => { M.pose = 10 * (1 - e); }, ez.io); M.pose = null; h.arms([-115, 32], [-65, 32]); await h.wait(240, g);
+    },
+    async hairflip(g) {
+      M.sit = 0; h.mood('smug', 3); h.arms(null, [168, 42]); M.tilt = -8; await h.wait(420, g);
+      for (let i = 0; i < 3; i++) { h.arms(null, [168 + (i % 2 ? 16 : -10), 42]); M.tilt = i % 2 ? 8 : -8; M.sq = .3; await h.wait(180, g); }
+      stars(M.x + 18, M.y - h.dims().BH * .85, 7, 54); h.hearts(); M.tilt = 0; h.arms([-115, 32], [-65, 32]); await h.wait(420, g);
+    },
+    async giggle(g) {
+      M.sit = 0; h.mood('happy', 3); h.arms([62, 30], [118, 30]);
+      for (let i = 0; i < 4; i++) { M.sq = i % 2 ? .35 : .65; h.hearts(); await h.wait(200, g); if (i === 1) h.notes(); }
+      h.arms([-115, 32], [-65, 32]); await h.wait(300, g);
+    },
+    async sass(g) {
+      M.sit = 0; h.mood('sassy', 3); h.arms([72, 26], [158, 30]);
+      for (let i = 0; i < 4; i++) { M.pose = (i % 2 ? 1 : -1) * 7; M.tilt = i % 2 ? 6 : -6; M.sq = .32; await h.wait(360, g); }
+      M.pose = null; M.tilt = 0; h.arms([-115, 32], [-65, 32]); h.hearts(); await h.wait(300, g);
+    },
+    async huff(g) {
+      M.sit = 0; h.mood('pout', 3); h.arms([40, 28], [140, 28]); M.tilt = 12; M.sq = .5; await h.wait(420, g);
+      M.tilt = -12; M.sq = .7; h.steam(1); await h.wait(420, g);
+      M.tilt = 0; await h.wait(200, g);
+    },
+
     /* ── one-shot emotes ── */
     async kiss(g) {
       h.prop('rose'); h.mood('shy', 2.6); h.arms(null, [160, 31]); await h.wait(460, g);

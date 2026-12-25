@@ -89,3 +89,10 @@ A silent little pet that lives on the page (no mic, no speech, no network). It r
 - **Mischief, always undone.** While music plays it now and then stops the motor, lifts the needle with the lever, drops or blasts the volume, twists the speed trim or skips a track, then restores everything. Timing: `prankAt` in `decide`.
 - **Speech.** Bubbles are soft floating clouds, typed with pauses after commas and sentences (faster when shouting, slower when sleepy), held for reading time (about 17 characters a second plus a beat per sentence); a reaction line never talks over one being read. Tap a bubble to dismiss it. Lines live in `LINES` (shuffle-bag, no repeats back to back).
 - **Safety nets.** A watchdog resets any mode, flag or loop that gets stuck. `prefers-reduced-motion`: no wandering, pranks or rides. Keyboard: the bot is a focusable button. Add `?debug` to the URL to expose `window.__static`.
+
+## Priya mode (blush & rose-gold)
+
+Entering **Priya** in the name prompt unlocks a special easter-egg theme: the mascot praises the name for ~12 seconds (with a *reveal now* button in case you do not want to wait), then the page cross-fades into a soft pink blossom theme with a pink deck, pink vinyl and rose-gold hardware, and the mascot becomes a pink, girly character with her own lines, dances and mood (twirls, curtsies, nakhre, cute gussa — never pranks, never swears).
+
+- The choice is remembered on the device (`static.visitor-name.v1` / `static.priya.v1`), and a quiet *reset theme* link under the footer links clears it.
+- Theme art: `public/assets/priya-scene.webp` (background), `priya-grooves.webp` (pink record), `priya-label.webp` (cream label); the pink headphones and coat are `phonesP` in `src/mascot-props.js` and `COATS.priya` in `src/mascot-fur.js`; Priya's lines live in `PRIYA_LINES` in `src/mascot.js`, her moves in `src/mascot-moves.js`.

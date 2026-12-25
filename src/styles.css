@@ -525,3 +525,138 @@ a{color:inherit}
 .mrage.on{opacity:1;animation:mragep 1.15s ease-in-out infinite}
 @keyframes mragep{0%,100%{opacity:1}50%{opacity:.5}}
 @media (prefers-reduced-motion:reduce){.mrage{display:none}}
+
+/* ───────── Priya mode: the blush & rose-gold theme (from the prototype): pink blossoms, playlist, rose-gold deck ───────── */
+html.priya{color-scheme:light}
+html.priya body{
+  background:radial-gradient(circle at 50% 18%,#fdf3ef 0%,#f8e6e2 46%,#f4dbdd 100%);
+  color:#a35666;
+  transition:background-color 1.2s ease;
+}
+/* the themed scene art takes over from the dark desk photo, with a slow cross-fade */
+.priya-bg{opacity:0;transition:opacity 1.3s var(--ease)}
+.is-ready .priya-bg{opacity:0}
+html.priya .scene__bg:not(.priya-bg){opacity:0}
+html.priya .priya-bg{opacity:1}
+html.priya .scene::after{background:radial-gradient(48% 40% at var(--lamp-x,42%) var(--lamp-y,38%),rgba(255,240,230,.4),transparent 70%)}
+
+/* deck: pink lacquer plinth and rose-gold hardware */
+html.priya .plinth,
+html.priya .panel,
+html.priya .bevel{transition:background-color 1.2s ease,box-shadow 1.2s ease}
+html.priya .plinth{
+  background:linear-gradient(160deg,#fbe7e7 0%,#f4d0d5 55%,#e9bcc4 100%);
+  box-shadow:0 calc(28 * var(--k)) calc(54 * var(--k)) rgba(186,115,124,.4),0 calc(10 * var(--k)) calc(20 * var(--k)) rgba(186,115,124,.24),0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(150,90,96,.28);
+}
+html.priya .panel{
+  background:radial-gradient(120% 100% at 30% 0%,rgba(255,251,249,.9),transparent 56%),linear-gradient(160deg,#fdeeeb 0%,#f8dadd 42%,#efc5cc 100%);
+}
+html.priya .bevel{
+  box-shadow:inset 0 calc(2 * var(--k)) 0 rgba(255,255,255,.85),inset calc(2 * var(--k)) 0 0 rgba(255,255,255,.45),inset 0 calc(-3 * var(--k)) 0 rgba(196,128,134,.32),inset 0 0 calc(36 * var(--k)) rgba(255,246,242,.55);
+}
+html.priya .engrave{
+  background:linear-gradient(180deg,#fffdf8 0%,#efd9c3 40%,#b9836a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 calc(1 * var(--k)) 0 rgba(160,95,100,.5));
+}
+html.priya .light{
+  background:radial-gradient(95% 85% at var(--lx,22%) var(--ly,6%),rgba(255,247,241,.45),transparent 62%),linear-gradient(158deg,transparent 50%,rgba(190,120,130,.14));
+}
+html.priya .well{
+  background:#e7b3bc;
+  box-shadow:inset calc(6 * var(--k)) calc(8 * var(--k)) calc(18 * var(--k)) rgba(150,80,90,.35),0 calc(1.6 * var(--k)) 0 rgba(255,255,255,.65),0 0 0 calc(4 * var(--k)) rgba(232,190,196,.55);
+}
+html.priya .platter{
+  background:radial-gradient(circle,#f8d8dc 0 88%,#e8b0ba 95%,#f9e2e4 100%);
+  box-shadow:0 calc(3 * var(--k)) calc(8 * var(--k)) rgba(180,110,120,.35),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,255,255,.55),inset 0 0 0 calc(4 * var(--k)) rgba(190,120,130,.16);
+  transition:background-color 1.2s ease,box-shadow 1.2s ease;
+}
+html.priya .strobe,
+html.priya .strobe::after{background:repeating-conic-gradient(from 0deg,#e3a6b0 0 1.5deg,#fbe6e8 1.5deg 3deg)}
+html.priya .record{
+  background:#f0bcc6 url(/assets/priya-grooves.webp) 0 0/100% 100%;
+  box-shadow:0 0 0 calc(1 * var(--k)) rgba(205,140,150,.6),0 calc(2 * var(--k)) calc(7 * var(--k)) rgba(180,110,120,.35);
+  transition:background-color 1.2s ease,box-shadow 1.2s ease;
+}
+html.priya .grooves{visibility:hidden}
+html.priya .gap{border-color:#e2a7b1;box-shadow:0 0 0 calc(1.4 * var(--k)) rgba(220,170,178,.55),inset 0 0 0 calc(1.4 * var(--k)) rgba(255,240,240,.5),0 0 calc(5 * var(--k)) rgba(190,120,130,.3)}
+html.priya .label{background:url(/assets/priya-label.webp) 0 0/100% 100%;border-radius:50%;box-shadow:0 0 0 calc(2 * var(--k)) rgba(205,140,150,.65),inset 0 0 calc(6 * var(--k)) rgba(180,110,120,.25)}
+html.priya .label img{opacity:0}
+html.priya .sheen{opacity:.55}
+html.priya .plate,html.priya .housing,html.priya .knob,html.priya .power,html.priya .dial,html.priya .lamp__bezel,html.priya .spindle,html.priya .decor,html.priya .top-svg,html.priya .arm-svg{
+  filter:sepia(.5) saturate(1.2) hue-rotate(-12deg) brightness(1.15) contrast(.95) drop-shadow(0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(170,100,90,.22));
+  transition:filter 1.2s ease;
+}
+
+/* caption: dusty-rose serif text, rose-gold progress, outlined rose icons */
+html.priya .title{color:#b25b6a;text-shadow:0 1px 10px rgba(255,245,240,.7);transition:color 1.2s ease}
+html.priya .artist{color:#c18690;transition:color 1.2s ease}
+html.priya .skip{color:#c18690}
+html.priya .skip:hover{color:#b25b6a;background:rgba(210,140,150,.1)}
+html.priya .skip:active{background:rgba(210,140,150,.16)}
+html.priya .seek__bar{background:rgba(210,150,155,.28);transition:background-color 1.2s ease}
+html.priya .seek__fill{background:linear-gradient(90deg,#e8b7ac,#d7959f);transition:background-color 1.2s ease}
+html.priya .seek__knob{background:#fdf3ec;box-shadow:0 0 calc(12 * var(--u)) rgba(255,196,170,.75),0 1px 3px rgba(180,110,120,.35);transition:background-color 1.2s ease}
+html.priya .seek__t{color:#c18690}
+html.priya .dot{color:#c79aa1;transition:opacity .32s var(--ease),transform .32s var(--ease),color .32s var(--ease),filter .32s var(--ease)}
+html.priya .dot i{background:#e9c4c8}
+html.priya .dot:hover{color:#b25b6a}
+html.priya .dot.is-on{color:#a94d60}
+html.priya .dot.is-on i{background:#e2a68f;box-shadow:0 0 calc(10 * var(--u)) rgba(255,204,170,.9)}
+html.priya .hint{color:#c18690;transition:color 1.2s ease}
+html.priya .tagline{color:#a95666;transition:color 1.2s ease}
+html.priya .links a{
+  color:#b46a76;
+  background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);
+  box-shadow:inset 0 0 0 1.5px rgba(196,130,140,.65),0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(180,110,120,.16);
+}
+html.priya .links a:hover,html.priya .links a:focus-visible{
+  color:#a25466;
+  box-shadow:inset 0 0 0 1.5px rgba(190,120,132,.95),0 0 calc(16 * var(--u)) rgba(255,190,190,.5),0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(180,110,120,.18);
+}
+
+/* the mascot's cards, chip, name prompt and sparkles, in the same blush palette */
+html.priya .mbub,html.priya .mchip,html.priya .mname,html.priya .mpaint{
+  --card-hi:#fff3f3;--card-lo:#f9dfe3;--card-brass:#d99aa6;--card-line:rgba(214,150,160,.65);--card-ink:#9e4f61;--card-mute:#c68f99;
+}
+html.priya .mbub svg{filter:drop-shadow(0 8px 14px rgba(185,120,130,.28)) drop-shadow(0 0 12px rgba(255,205,215,.6))}
+html.priya .mbub .mtx{font-weight:500}
+html.priya .mchip{box-shadow:0 10px 22px rgba(185,120,130,.25),0 0 14px rgba(255,205,215,.5),inset 0 1px 0 #fff}
+html.priya .mchip button{background:#e19aa8;color:#fff8f6}
+html.priya .mchip button+button{color:#b77783;box-shadow:inset 0 0 0 1px rgba(214,150,160,.4)}
+html.priya .mname{box-shadow:0 14px 30px rgba(185,120,130,.28),inset 0 1px 0 #fff}
+html.priya .mname__input{background:#fff7f6;border-color:rgba(214,150,160,.45);color:#8f4355}
+html.priya .mname__input::placeholder{color:#c9a0a8}
+html.priya .mname__privacy{color:#c08d97}
+html.priya .mname__save{background:#e19aa8;color:#fff}
+html.priya .mname__later{color:#b77783}
+html.priya .mring{border-color:#e39aa8;box-shadow:0 0 14px rgba(255,170,190,.65)}
+html.priya .mn{color:#d98a9c;text-shadow:0 1px 6px rgba(255,240,240,.7)}
+html.priya .mn.mh{color:#e88a9d}
+html.priya .mstm{background:radial-gradient(circle at 38% 34%,rgba(255,255,255,.95),rgba(255,214,224,.6) 60%,rgba(255,214,224,0))}
+html.priya .mrage{background:radial-gradient(ellipse at 50% 56%,rgba(0,0,0,0) 56%,rgba(255,150,175,.22) 82%,rgba(245,120,150,.32) 100%)}
+/* flat SVG fallback when WebGL2 is unavailable: warm the fur to pink */
+html.priya .stm:not(.p3d) svg{filter:hue-rotate(295deg) saturate(1.2) brightness(1.32)}
+html.priya .engrave.torch-lit{filter:drop-shadow(0 0 1.5px rgba(255,252,240,1)) drop-shadow(0 0 5px rgba(255,214,140,.95)) drop-shadow(0 0 13px rgba(255,186,96,.85)) drop-shadow(0 0 28px rgba(255,160,70,.6))}
+
+/* the reveal moment: a soft blush bloom from the middle, a quick swell on the deck, then everything settles */
+.priya-bloom{position:fixed;inset:0;z-index:60;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle at 50% 45%,rgba(255,240,240,1) 0%,rgba(255,205,217,.85) 26%,rgba(255,180,200,.45) 48%,rgba(255,170,190,0) 72%);
+  animation:priyaBloom 2s ease-out forwards}
+@keyframes priyaBloom{0%{opacity:0;transform:scale(.5)}16%{opacity:1}100%{opacity:0;transform:scale(2.3)}}
+html.priya-revealing .deck-fit{animation:priyaDeck 1.7s var(--ease)}
+@keyframes priyaDeck{0%{filter:brightness(1.22) saturate(.85)}45%{filter:brightness(1.1) saturate(1.08)}100%{filter:none}}
+html.priya-revealing .scene__bg.priya-bg{animation:priyaScene 1.7s var(--ease)}
+@keyframes priyaScene{0%{filter:brightness(1.25) saturate(.85) blur(2px)}100%{filter:none}}
+@media (prefers-reduced-motion:reduce){
+  .priya-bloom{display:none}
+  html.priya-revealing .deck-fit,html.priya-revealing .scene__bg.priya-bg{animation:none}
+}
+
+/* a small, quiet way back out of the Priya theme (shown only while it is on) */
+.theme-reset{
+  pointer-events:auto;margin:calc(6 * var(--u)) 0 0;padding:4px 8px;border:0;background:none;cursor:pointer;
+  font:italic 400 max(11px,calc(15 * var(--u)))/1 var(--serif);letter-spacing:.08em;color:#c08d97;
+  text-decoration:underline dotted;text-underline-offset:3px;opacity:.75;transition:color .25s ease,opacity .25s ease;
+}
+.theme-reset[hidden]{display:none}
+.theme-reset:hover,.theme-reset:focus-visible{color:#a95b6a;opacity:1}
