@@ -39,7 +39,6 @@ export function createSmash(h) {
     e.innerHTML = `<svg viewBox="-70 -46 140 92" aria-hidden="true"><polygon points="${burstPts(9, 34, 46)}"/></svg>${word ? `<b>${word}</b>` : ''}`;
     document.body.append(e); e.onanimationend = () => e.remove();
   };
-  const flash = (x, y, r = 70) => { if (h.reduce) return; const e = document.createElement('div'); e.className = 'mflash'; e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--r:${r}px`; document.body.append(e); e.onanimationend = () => e.remove(); };
   const crack = (x, y, len = 90) => {
     if (h.reduce) return; const e = document.createElement('div'); e.className = 'mcrack'; e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px`;
     let d = ''; const n = 5 + ((Math.random() * 3) | 0);
@@ -48,8 +47,8 @@ export function createSmash(h) {
   };
   const shake = () => {};   // the page never shakes: impacts read through dust, rings and squash, not a wobbling room
   const dustAt = (x, y, n = 3, spread = 30) => { for (let i = 0; i < n; i++) h.dust({ x: x + R(-spread, spread), y: y - R(0, 4) }); };
-  const hit = (x, y, word, o = {}) => {                  // one proper impact: flash, sticker, dust, jolt (and cracks in the floor)
-    flash(x, y, o.r || 64); pow(x, y - (o.up ?? 26), word, o.k || 1); if (o.dust !== false) dustAt(x, o.floorY ?? y, o.dn || 3, o.sp || 30); shake(o.shake ?? 4, o.ms || 220); if (o.crack) crack(x, o.floorY ?? y, o.crack);
+  const hit = (x, y, word, o = {}) => {                  // one proper impact: sticker, dust, jolt (and cracks in the floor). No glowing flash or ring spreads from it
+    pow(x, y - (o.up ?? 26), word, o.k || 1); if (o.dust !== false) dustAt(x, o.floorY ?? y, o.dn || 3, o.sp || 30); shake(o.shake ?? 4, o.ms || 220); if (o.crack) crack(x, o.floorY ?? y, o.crack);
   };
 
   /* ── the card ── */
@@ -100,8 +99,8 @@ export function createSmash(h) {
       else if (minY < 6 && p.vy < 0) { p.y += 6 - minY; at = edge(1, -1); kind = 'ceil'; p.vy = -p.vy * .45; p.vr += R(-200, 200); }
       if (kind && now > f.lock) {
         f.hits++; f.lock = now + 90;
-        if (f.hits >= f.limit) { hit(at[0], at[1], kind === 'floor' ? pick(['SMASH!', 'CRASH!', 'SPLAT!']) : pick(['CRACK!', 'BAM!']), { k: 1.15, shake: 6, crack: kind === 'floor' ? 70 : 0, floorY: at[1], dn: 4, up: 34, r: 78 }); shatter(at[0], at[1], 1.15); f.res(); return; }
-        hit(at[0], at[1], pick(['bonk', 'thud', 'whump']), { k: .62, shake: 2.2, dust: kind === 'floor', floorY: at[1], dn: 2, r: 40, up: 20 });
+        if (f.hits >= f.limit) { hit(at[0], at[1], kind === 'floor' ? pick(['SMASH!', 'CRASH!', 'SPLAT!']) : pick(['CRACK!', 'BAM!']), { k: 1.15, shake: 6, crack: kind === 'floor' ? 70 : 0, floorY: at[1], dn: 4, up: 34 }); shatter(at[0], at[1], 1.15); f.res(); return; }
+        hit(at[0], at[1], pick(['bonk', 'thud', 'whump']), { k: .62, shake: 2.2, dust: kind === 'floor', floorY: at[1], dn: 2, up: 20 });
       }
     }
   };
@@ -180,7 +179,7 @@ export function createSmash(h) {
       await tween(300, g, (e) => { h.handsTo(holder(), lerpPt(chest(), back(), e), false); lean(-14 * e); }, ez.out);
       await h.wait(110, g);
       await tween(95, g, (e) => { const t = pad(); h.handsTo(holder(), lerpPt(back(), { x: t.x - F * 4, y: t.y }, e), false); lean(-14 + 34 * e); }, ez.in);
-      const q = pad(); M.sq = .7; hit(q.x, q.y, pick(['POW!', 'BIFF!', 'WHAP!']), { r: 70, dust: false, shake: 5, k: 1.05 });
+      const q = pad(); M.sq = .7; hit(q.x, q.y, pick(['POW!', 'BIFF!', 'WHAP!']), { dust: false, shake: 5, k: 1.05 });
       await tween(80, g, (e) => { const k = Math.sin(e * Math.PI); P.sx = s * (1 - .2 * k); P.sy = s * (1 + .12 * k); }, ez.lin);
       launch(F * R(1250, 1500), R(-260, -120), F * R(520, 840)); h.arms([-20, 30], [-60, 26]);
       await fly(g, { limit: 2 }); lean(0);
@@ -202,7 +201,7 @@ export function createSmash(h) {
       h.arms([-50, 30], [-20, 34]);
       await tween(190, g, (e) => { legs(foot, lerpPt(rest, back(), e)); lean(-12 * e); }, ez.out);
       await tween(105, g, (e) => { legs(foot, lerpPt(back(), hitPt(), e)); lean(-12 + 24 * e); }, ez.in);
-      const hp = hitPt(); hit(hp.x + F * 6, hp.y - 6, pick(['THWACK!', 'WHAP!', 'BOOT!']), { r: 66, dust: false, shake: 4, k: 1.05, up: 34 });
+      const hp = hitPt(); hit(hp.x + F * 6, hp.y - 6, pick(['THWACK!', 'WHAP!', 'BOOT!']), { dust: false, shake: 4, k: 1.05, up: 34 });
       launch(F * R(1000, 1200), R(-1100, -900), F * R(560, 880)); const fl = quiet(fly(g, { limit: 2, lock: 260 }));
       await tween(190, g, (e) => { legs(foot, lerpPt(hitPt(), follow(), e)); lean(12 + 6 * e); }, ez.out);
       await tween(200, g, (e) => { legs(foot, lerpPt(follow(), rest, e)); lean(18 * (1 - e)); }, ez.io);
@@ -222,7 +221,7 @@ export function createSmash(h) {
       await tween(110, g, (e) => { h.feetTo(foot === 'l' ? lerpPt(tuckOf(foot), K, e) : tuck(), foot === 'r' ? lerpPt(tuckOf(foot), K, e) : tuck()); }, ez.in);
       function tuckOf(f) { const q = h.hip(f); return { x: q.x, y: q.y + 14 }; }
       await Promise.all([flight, tilt]);
-      const q = center(P); hit(q.x, q.y, pick(['KA-POW!', 'WHAMMO!', 'KABOOM!']), { r: 92, dust: false, shake: 7, k: 1.35, up: 44 }); P.vx = F * 160; P.vy = -80; shatter(q.x, q.y, 1.45);
+      const q = center(P); hit(q.x, q.y, pick(['KA-POW!', 'WHAMMO!', 'KABOOM!']), { dust: false, shake: 7, k: 1.35, up: 44 }); P.vx = F * 160; P.vy = -80; shatter(q.x, q.y, 1.45);
       await tween(160, g, (e) => { legs(foot, { x: K.x + F * 14, y: K.y + 6 }); h.feetTo(foot === 'l' ? { x: K.x + F * 14, y: K.y + 6 } : tuck(), foot === 'r' ? { x: K.x + F * 14, y: K.y + 6 } : tuck()); M.pose = -F * 74 * (1 - e * .3); }, ez.out);
       await tween(Math.max(60, T - (performance.now() - t0) - 30), g, (e) => { h.feetTo(null, null); M.pose = -F * 52 * (1 - e); }, ez.io);
       await hp; h.feetTo(null, null); M.pose = null; M.sq = 1; dustAt(M.x, M.y, 5, 40); shake(5, 200);
@@ -238,7 +237,7 @@ export function createSmash(h) {
       pow(M.x + F * 6, M.y - H * 1.12, 'HYAH!', .8, F * 6);
       await tween(520, g, (e, p) => { const r = ready(); h.handsTo(holder(), { x: r.x + Math.sin(p * 90) * 2, y: r.y + Math.cos(p * 70) * 1.5 }, false); }, ez.lin);     // it trembles with focus
       await tween(75, g, (e) => { h.handsTo(holder(), lerpPt(ready(), cen(), e), false); lean(-6 + 22 * e); }, ez.in);
-      const q = cen(); hit(q.x, q.y, 'CRACK!', { r: 70, dust: false, shake: 5, k: 1.1 }); await h.wait(60, g);
+      const q = cen(); hit(q.x, q.y, 'CRACK!', { dust: false, shake: 5, k: 1.1 }); await h.wait(60, g);
       shatter(q.x, q.y, .75, true); h.arms([-20, 26], [-20, 24]); M.sq = .5;
       await h.wait(700, g); lean(0);
     },
@@ -254,12 +253,12 @@ export function createSmash(h) {
       for (let i = 0; i < n; i++) {
         const left = i % 2 === 0, jy = R(-8, 8), near = () => ({ x: home.x - F * (Lc * .5 - 6) + F * nudge, y: home.y + jy }), hands = (a) => h.handsTo(left ? a : idle(), left ? idle() : a, false);
         await tween(62, g, (e) => { hands(lerpPt(idle(), near(), e)); lean(-4 + 8 * e); place(); }, ez.out);
-        nudge = 11; wob = F * R(-3, 3); const q = near(); flash(q.x, q.y, 34); if (i % 2) pow(q.x + F * 10, q.y - 30, pick(['tk!', 'tak!', 'hah!', 'ha!']), .5);
+        nudge = 11; wob = F * R(-3, 3); const q = near(); if (i % 2) pow(q.x + F * 10, q.y - 30, pick(['tk!', 'tak!', 'hah!', 'ha!']), .5);
         await tween(70, g, (e) => { nudge = 11 * (1 - e); wob *= .8; hands(lerpPt(near(), idle(), e)); place(); }, ez.out);
       }
       await tween(150, g, (e) => { h.handsTo(rel(W * .1, -H * .35), rel(W * .15, -H * .45), true); lean(-12 * e); place(); }, ez.out);      // the finisher: both palms
       await tween(80, g, (e) => { const q = { x: home.x - F * (Lc * .5 - 8), y: home.y }; h.handsTo(lerpPt(rel(W * .1, -H * .35), { x: q.x, y: q.y + 6 }, e), lerpPt(rel(W * .15, -H * .45), { x: q.x, y: q.y - 6 }, e), true); lean(-12 + 30 * e); place(); }, ez.in);
-      const q = center(P); hit(q.x - F * Lc * .4, q.y, 'BOOM!', { r: 80, dust: false, shake: 5, k: 1.15 }); M.sq = .7;
+      const q = center(P); hit(q.x - F * Lc * .4, q.y, 'BOOM!', { dust: false, shake: 5, k: 1.15 }); M.sq = .7;
       launch(F * R(1350, 1600), R(-200, -60), F * R(480, 760)); h.arms([-40, 24], [-70, 24]);
       await fly(g, { limit: 2 }); lean(0);
     },

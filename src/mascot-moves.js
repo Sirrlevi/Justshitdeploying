@@ -39,11 +39,7 @@ export function createMoves(h) {
       document.body.append(e); e.onanimationend = () => e.remove();
     }
   };
-  const wave = (x, y, r = 90, delay = 0) => {
-    if (h.reduce) return; const e = document.createElement('i'); e.className = 'mwave'; e.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--r:${(r * ku()).toFixed(0)}px;animation-delay:${delay}ms`;
-    document.body.append(e); e.onanimationend = () => e.remove();
-  };
-  const shake = () => {};   // the page never shakes: impacts read through dust, rings and squash, not a wobbling room
+  const shake = () => {};   // the page never shakes and no rings spread from a landing: impacts read through dust and squash alone
   const dustAt = (x, y, n = 4, spread = 28) => { for (let i = 0; i < n; i++) h.dust({ x: x + R(-spread, spread), y: y - R(0, 4) }); };
 
   /* called every frame, just before the pose logic */
@@ -101,7 +97,7 @@ export function createMoves(h) {
         h.arms([lerp(-122, -150, k), lerp(36, 38, k)], [lerp(-58, 63, k), lerp(36, 49, k)]); M.pose = F * 20 * k;
         if (k > .05) h.feetRoot(F > 0 ? [lerp(35, 50 - 26, k), lerp(113, 114, k)] : [lerp(35, 50 + 14, k), lerp(113, 110, k)], F > 0 ? [lerp(65, 50 + 14, k), lerp(113, 110, k)] : [lerp(65, 50 + 26, k), lerp(113, 114, k)]);
       }, ez.lin);
-      await hp; M.sq = 1; shake(7, 260); wave(M.x, floor - 2, 110); wave(M.x, floor - 2, 165, 90); dustAt(M.x, floor, 8, 46); stars(M.x + F * W * .5, floor - 8, 12, 90);
+      await hp; M.sq = 1; shake(7, 260); dustAt(M.x, floor, 8, 46); stars(M.x + F * W * .5, floor - 8, 12, 90);
       await h.wait(800, g);
       h.feetRoot(null, null); h.arms([-35, 26], [-35, 26]); await tween(300, g, (e) => { M.pose = F * 20 * (1 - e); }, ez.out); M.pose = null; await h.wait(200, g);
     },
@@ -115,7 +111,7 @@ export function createMoves(h) {
         h.arms([sd > 0 ? 114 : 68, 28], [sd > 0 ? 68 : 114, 28]);
         await tween(90, g, (e) => { up(lerp(113, 94, e)); M.pose = sd * 5 * e; }, ez.out);
         await tween(62, g, (e) => { up(lerp(94, 113, e)); M.pose = sd * 5 * (1 - e); }, ez.in);
-        M.sq = .5 + i * .03; wave(x, M.y - 2, 58 + i * 7); dustAt(x, M.y, 2, 16); shake(1.8 + i * .45, 150); if (i % 3 === 2) h.steam(1);
+        M.sq = .5 + i * .03; dustAt(x, M.y, 2, 16); shake(1.8 + i * .45, 150); if (i % 3 === 2) h.steam(1);
       }
       h.feetRoot(null, null); M.pose = null; await h.wait(90, g);
     },
@@ -125,7 +121,7 @@ export function createMoves(h) {
       const H = h.dims().BH, floor = M.y; M.sit = 0; h.exact(true); h.mood('angry', 3); h.arms([-118, 40], [-62, 40]); M.sq = .9; await h.wait(200, g);
       const T = 700, hp = quiet(h.hop(M.x, floor, g, T, cl(M.y - H * 1.2, H * .6, H * 1.8)));      // (never higher than the top of the page)
       await tween(T, g, (e, p) => { const k = ez.in(cl((p - .5) / .5, 0, 1)); h.arms([lerp(-118, 96, k), 42], [lerp(-62, 84, k), 42]); }, ez.lin);
-      await hp; M.sq = 1.1; shake(9, 320); wave(M.x, floor - 2, 130); wave(M.x, floor - 2, 190, 100); dustAt(M.x, floor, 10, 56); stars(M.x, floor - 10, 10, 90, EMBER); h.steam(2);
+      await hp; M.sq = 1.1; shake(9, 320); dustAt(M.x, floor, 10, 56); stars(M.x, floor - 10, 10, 90, EMBER); h.steam(2);
       h.arms([100, 44], [80, 44]); await h.wait(520, g); h.arms([-40, 28], [-40, 28]); await h.wait(160, g);
     },
 
@@ -186,7 +182,7 @@ export function createMoves(h) {
       M.sit = 0; h.exact(true); h.mood('angry', 2.6); const n = 3 + ((Math.random() * 2) | 0);
       for (let i = 0; i < n; i++) {
         h.arms([-100 + R(-8, 8), 36], [-80 + R(-8, 8), 36]); M.sq = .8; const hp = quiet(h.hop(M.x, M.y, g, 360, 32)); await h.wait(210, g);
-        h.arms([86, 30], [94, 30]); await hp; M.sq = .6; wave(M.x, M.y - 2, 66); dustAt(M.x, M.y, 3, 22); shake(2.5, 120); if (i === 1) h.steam(2);
+        h.arms([86, 30], [94, 30]); await hp; M.sq = .6; dustAt(M.x, M.y, 3, 22); shake(2.5, 120); if (i === 1) h.steam(2);
       }
       await h.wait(80, g);
     },
@@ -200,7 +196,7 @@ export function createMoves(h) {
     async facepalm(g) { h.mood('sad', 2.8); M.sq = .8; h.arms(null, [-146, 47]); M.tilt = 10; await h.wait(1500, g); },
     async mindblown(g) {
       const H = h.dims().BH; h.mood('surprised', 2); h.arms([-74, 36], [-106, 36]); M.sq = .8; await h.wait(650, g);
-      h.arms([-150, 44], [-30, 44]); M.sq = .35; stars(M.x, M.y - H * 1.05, 12, 95); wave(M.x, M.y - H * .6, 80); shake(4, 220); await h.wait(950, g);
+      h.arms([-150, 44], [-30, 44]); M.sq = .35; stars(M.x, M.y - H * 1.05, 12, 95); shake(4, 220); await h.wait(950, g);
     },
     async salute(g) { h.prop('cap'); h.mood('smug', 2.4); h.arms(null, [-122, 44]); M.tilt = -4; await h.wait(1250, g); },
     async victory(g) {
@@ -237,7 +233,7 @@ export function createMoves(h) {
     async micdrop(g) {
       const W = h.dims().BW, F = M.face || 1; h.mood('smug', 3.2); h.mic(true); h.arms(null, [-84, 48]); M.tilt = -5; await h.wait(780, g); h.mic(false);   // a real mic, held high, then dropped
       h.arms(null, [-30, 40]); const dx = travel(-F, 44); await h.hop(M.x + dx, M.y, g, 460, 34);              // steps back from the drop
-      M.sq = .55; dustAt(M.x - dx + F * W * .7, M.y, 5, 22); wave(M.x - dx + F * W * .7, M.y - 2, 62); shake(2.4, 150);
+      M.sq = .55; dustAt(M.x - dx + F * W * .7, M.y, 5, 22); shake(2.4, 150);
       h.arms([38, 34], [142, 34]); M.tilt = 0; await h.wait(1050, g);                                            // arms folded, unbothered
     },
     /* namaste: palms together, a slow bow, and back up with a smile */
