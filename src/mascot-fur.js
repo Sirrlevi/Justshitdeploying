@@ -11,6 +11,7 @@ export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
   cream:    { base: '#e3caa0', deep: '#a9815a', tip: '#fbeac9', cream: '#fbefda', creamTip: '#fffdf6', inner: '#f0aca4', bean: '#e59a90', brow: '#6b4830', iris: '#8a5a2c', nose: '#b4685f', claw: '#f3e6c8' },
   midnight: { base: '#5c4639', deep: '#2b1d16', tip: '#957763', cream: '#e8d5b6', creamTip: '#fff4de', inner: '#d88d84', bean: '#d9867d', brow: '#1f120b', iris: '#c48a3a', nose: '#2a1611', claw: '#f3e6c8' },
+  priya:    { base: '#f4d3cd', deep: '#d09a95', tip: '#fff0ea', cream: '#fff4ee', creamTip: '#ffffff', inner: '#f2a7b8', bean: '#f29bb0', brow: '#8a5a58', iris: '#8a4a3c', nose: '#d4848f', claw: '#fff2ec' },
 };
 
 const TAU = Math.PI * 2, STRIDE = 16, HALF = 140, CY = 21, EYE_DIST = 620;
@@ -193,6 +194,7 @@ const FEEL = {
   scared: { back: .75, tail: [18, .35, -.5], puff: .38 }, surprised: { up: 1, tail: [3, .3, .8], puff: .28 }, smug: { up: .2, asym: .45, tail: [3, .8, .5] },
   curious: { up: .3, asym: .85, tail: [3.5, .8, .4] }, dizzy: { droop: .35, asym: -.6, tail: [2, .5, -.3] }, shy: { droop: .4, tail: [3, .5, -.3] },
   bliss: { up: 0, droop: .18, tail: [3, .9, .1] }, dreamy: { droop: .24, tail: [2, .8, 0] },
+  pout: { droop: .5, tail: [1.2, .4, -.5], puff: -.04 }, sassy: { up: .25, asym: .5, tail: [5, .9, .4] },
 };
 /* ear curves, relative to where the ear grows (right ear; x is mirrored for the left): bend point, then tip */
 const EAR = { rest: [[23, 22, 0], [40, -1, 8]], up: [[9, 28, 0], [21, 50, 4]], droop: [[25, 5, 2], [27, -34, 12]], back: [[22, 9, -14], [45, -8, -20]] };

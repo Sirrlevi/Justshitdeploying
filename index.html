@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#121110">
   <meta name="color-scheme" content="dark">
+  <script>try{if((localStorage.getItem('static.visitor-name.v1')||'').trim().toLowerCase()==='priya'||localStorage.getItem('static.priya.v1')==='1')document.documentElement.classList.add('priya')}catch(e){}</script>
   <meta name="description" content="neeraj. i write code & collect music. a tiny turntable with a very alive little bot.">
   <meta name="author" content="Neeraj">
   <link rel="canonical" href="https://mentallyfuckedup.in/">
@@ -36,6 +37,7 @@
   <main class="stage">
    <div class="scene" id="scene">
     <img class="scene__bg" src="/assets/scene.webp" alt="" draggable="false" width="941" height="1672">
+    <img class="scene__bg priya-bg" src="/assets/priya-scene.webp" alt="" draggable="false" width="941" height="1672" fetchpriority="low">
     <h1 class="sr-only">mentallyfuckedup.in — music / notes</h1>
 
     <div class="deck-fit" id="deckFit">
@@ -171,6 +173,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.4"/><path d="m3.9 7.6 8.1 6 8.1-6"/></svg>
           </a>
         </nav>
+        <button class="theme-reset" id="priyaReset" type="button" hidden>reset theme</button>
       </div>
     </footer>
    </div>
