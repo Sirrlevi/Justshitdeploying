@@ -43,25 +43,25 @@ export function buildArm() {
 
   const body = `
     <!-- counterweight -->
-    <rect x="-70" y="-7" width="30" height="14" fill="url(#gShaft)"/>
-    <rect x="-158" y="-12" width="20" height="24" rx="3.5" fill="url(#gCw)"/>
-    <rect x="-146" y="-27" width="80" height="54" rx="7" fill="url(#gCw)"/>
-    <rect x="-108" y="-27" width="18" height="54" fill="url(#gRubber)"/>${ribs}
+    <rect class="arm-cw" x="-70" y="-7" width="30" height="14" fill="url(#gShaft)"/>
+    <rect class="arm-cw" x="-158" y="-12" width="20" height="24" rx="3.5" fill="url(#gCw)"/>
+    <rect class="arm-cw" x="-146" y="-27" width="80" height="54" rx="7" fill="url(#gCw)"/>
+    <rect class="arm-cw-ring" x="-108" y="-27" width="18" height="54" fill="url(#gRubber)"/>${ribs}
     <rect x="-146" y="-27" width="80" height="54" rx="7" fill="none" stroke="#000" stroke-opacity=".4"/>
     <rect x="-145" y="-26" width="78" height="52" rx="6.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".8"/>
     <!-- tube -->
-    <path d="${tube}" fill="none" stroke="#37363a" stroke-width="26" stroke-linecap="butt" stroke-linejoin="round" opacity=".9"/>
-    <path d="${tube}" fill="none" stroke="#6f6c66" stroke-width="23.5" stroke-linecap="butt" stroke-linejoin="round"/>
-    <path d="${tube}" fill="none" stroke="#a9a59b" stroke-width="18" stroke-linecap="butt" stroke-linejoin="round"/>
-    <path d="${tube}" fill="none" stroke="#d6d2c8" stroke-width="11.5" stroke-linecap="butt" stroke-linejoin="round" transform="translate(-1.1 -.8)"/>
-    <path d="${tube}" fill="none" stroke="#f9f7f0" stroke-width="4.2" stroke-linecap="butt" stroke-linejoin="round" transform="translate(-2.6 -1.9)" opacity=".95"/>
+    <path class="arm-tube arm-tube-1" d="${tube}" fill="none" stroke="#37363a" stroke-width="26" stroke-linecap="butt" stroke-linejoin="round" opacity=".9"/>
+    <path class="arm-tube arm-tube-2" d="${tube}" fill="none" stroke="#6f6c66" stroke-width="23.5" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path class="arm-tube arm-tube-3" d="${tube}" fill="none" stroke="#a9a59b" stroke-width="18" stroke-linecap="butt" stroke-linejoin="round"/>
+    <path class="arm-tube arm-tube-4" d="${tube}" fill="none" stroke="#d6d2c8" stroke-width="11.5" stroke-linecap="butt" stroke-linejoin="round" transform="translate(-1.1 -.8)"/>
+    <path class="arm-tube arm-tube-5" d="${tube}" fill="none" stroke="#f9f7f0" stroke-width="4.2" stroke-linecap="butt" stroke-linejoin="round" transform="translate(-2.6 -1.9)" opacity=".95"/>
     <!-- collar + headshell -->
     <g transform="translate(${f(ex)} ${f(ey)}) rotate(${f(ha)})">
-      <rect x="${f(Lh - 66)}" y="-21" width="64" height="42" rx="3.5" fill="url(#gCart)"/>
+      <rect class="arm-head" x="${f(Lh - 66)}" y="-21" width="64" height="42" rx="3.5" fill="url(#gCart)"/>
       <rect x="${f(Lh - 66)}" y="-21" width="64" height="42" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".16"/>
-      <rect x="${f(Lh - 22)}" y="-21" width="20" height="42" rx="3" fill="#2d2c2a"/>
+      <rect class="arm-head-tip" x="${f(Lh - 22)}" y="-21" width="20" height="42" rx="3" fill="#2d2c2a"/>
       <path d="M${f(Lh - 8)} -3.6 L${f(Lh + 2)} 0 L${f(Lh - 8)} 3.6Z" fill="#d6b26c"/>
-      <rect x="3" y="-17" width="${f(plateLen)}" height="34" rx="5" fill="url(#gPlate)"/>
+      <rect class="arm-hplate" x="3" y="-17" width="${f(plateLen)}" height="34" rx="5" fill="url(#gPlate)"/>
       <rect x="3" y="-17" width="${f(plateLen)}" height="34" rx="5" fill="none" stroke="#3b3935" stroke-opacity=".7"/>
       <rect x="4.5" y="-15.5" width="${f(plateLen - 3)}" height="31" rx="4" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>
       ${holes}

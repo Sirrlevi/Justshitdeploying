@@ -184,7 +184,10 @@ void main() {
       grow = min(grow, 1.0 - clamp(bare.a * 1.6, 0.0, 1.0));
     }
   } else if (uPart == 1) {                        // ear: warm pink inside (the bunny's pink runs nearly the whole lop)
-    float inner = smoothstep(mix(0.30, 0.02, uBunny), mix(0.72, 0.42, uBunny), vData.z) * smoothstep(0.08, 0.26, vData.y) * (1.0 - smoothstep(mix(0.66, 0.90, uBunny), mix(0.88, 0.99, uBunny), vData.y));
+    float innerStatic = smoothstep(0.30, 0.72, vData.z) * smoothstep(0.08, 0.26, vData.y) * (1.0 - smoothstep(0.66, 0.88, vData.y));
+    // the bunny's pink is a centre strip down the lop, cream at the edges, as in the prototype
+    float innerBunny = smoothstep(0.35, 0.80, vData.z) * (1.0 - smoothstep(0.38, 0.72, abs(vData.w))) * smoothstep(0.10, 0.30, vData.y) * (1.0 - smoothstep(0.88, 0.99, vData.y));
+    float inner = mix(innerStatic, innerBunny, uBunny);
     col = coat(h) * (1.0 - mix(0.34, 0.10, uBunny) * smoothstep(0.55, 1.0, vData.y)) * mix(vec3(1.0), vec3(1.03, 0.88, 0.90), uBunny);
     col = mix(col, uInner * (0.60 + 0.42 * smoothstep(0.10, 0.75, vData.y) + 0.16 * h), inner);
     grow = 1.0 - inner * 0.55;

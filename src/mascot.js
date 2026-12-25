@@ -317,7 +317,7 @@ export function initMascot(S, audio, api) {
     const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95);
     for (let y = BH + 8; y < innerHeight - 6; y += gy) for (let x = BW + 8; x < innerWidth - BW - 6; x += gx) add(x + R(-gx * .3, gx * .3), y + R(-gy * .3, gy * .3), 'floor');
     const sc = $('#scene')?.getBoundingClientRect();
-    if (sc && priyaTheme()) add(sc.left + sc.width * .705, sc.top + sc.height * .185, 'home');   // the bunny's spot: upper right, above the deck, as in the prototype
+    if (sc && priyaTheme()) add(sc.left + sc.width * .724, sc.top + sc.height * .188, 'home');   // the bunny's spot: upper right, above the deck, as in the prototype
     else if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
     return out;
   }
@@ -364,7 +364,7 @@ export function initMascot(S, audio, api) {
   }
   function bestSpot(w, h, gap, avoid) {
     const rs = avoid ? rects().concat(avoid) : rects(), head = { x: M.x, y: M.y - BH * .55 }, C = [];
-    if (priyaTheme()) C.push([head.x - BW - gap - 14 - w, head.y - h / 2 - BH * .18], [head.x - BW - gap - 4 - w, head.y - h / 2]);   // her bubble sits to her left, tail pointing at her
+    if (priyaTheme()) C.push([head.x - BW - gap + 2 - w, head.y - h / 2 - BH * .38], [head.x - BW - gap + 2 - w, head.y - h / 2 - BH * .2]);   // her bubble sits to her left, tail pointing at her
     for (let a = 0; a < 360; a += 30) for (const e of [0, 16]) { const r = (a * Math.PI) / 180; C.push([head.x + Math.cos(r) * (w / 2 + BW + gap + e) - w / 2, head.y + Math.sin(r) * (h / 2 + BH * .62 + gap + e) - h / 2]); }
     const ov = (x, y, k) => Math.max(0, Math.min(x + w, k.r) - Math.max(x, k.l)) * Math.max(0, Math.min(y + h, k.b) - Math.max(y, k.t)); let best = { x: 6, y: 6 }, bs = 1e12;
     C.forEach(([x0, y0], ci) => { const x = cl(x0, 6, innerWidth - w - 6), y = cl(y0, 6, innerHeight - h - 6); let s = (Math.abs(x - x0) + Math.abs(y - y0)) * 40 + Math.max(0, y + h / 2 - head.y) * .05 - (priyaTheme() && ci < 2 ? 2600 : 0); rs.forEach((k) => (s += ov(x, y, k) * (k.n === 'deck' ? 1.2 : k.n ? (priyaTheme() ? .35 : 3) : 8)));   // text matters most, then props, then the deck art (her bubble may drift over the blossoms)
@@ -381,7 +381,7 @@ export function initMascot(S, audio, api) {
   }
   const fit = () => {
     const el = bub.querySelector('.mtx'); el.style.width = ''; const line = Math.max(tt.offsetWidth, gg.offsetWidth);
-    if (line) el.style.width = `${line + (priyaTheme() ? 35 : 31)}px`;   // hug the widest line (padding a side), so wrapped text leaves no slack
+    if (line) el.style.width = `${line + (priyaTheme() ? 46 : 31)}px`;   // hug the widest line (padding a side), so wrapped text leaves no slack
     B.w = el.offsetWidth; B.h = el.offsetHeight; place();
   };
   // hiding or replacing a card fades a throwaway copy of it, so nothing just blinks out
@@ -402,7 +402,7 @@ export function initMascot(S, audio, api) {
     const gap = speechUntil - performance.now(); if (gap > 0 && !urgent) await wait(gap, g);          // never talk over a bubble someone is still reading
     show(text, kind); if (B) B.typeUntil = performance.now() + text.length * (brisk ? 36 : 90) + (brisk ? 200 : 500); M.gside = Math.random() < .5 ? 0 : 1; if (!urgent) await wait(brisk ? 80 : 260, g);     // a small breath before the first word
     if (text === '…') { tt.innerHTML = '<span class="dd"><i></i><i></i><i></i></span>'; gg.textContent = ''; if (B) fit(); const h = Math.max(hold ?? 0, 1300); speechUntil = performance.now() + h + 400; await wait(h, g); hide(); return; }
-    for (let i = 1; i <= text.length; i++) { tt.textContent = text.slice(0, i); gg.textContent = text.slice(i); [M.ot, M.wt] = visemeOf(text[i - 1].toLowerCase()); await wait(pace(text[i - 1], kind) * (brisk ? .4 : 1), g); }
+    for (let i = 1; i <= text.length; i++) { tt.textContent = text.slice(0, i); gg.textContent = text.slice(i); [M.ot, M.wt] = visemeOf(text[i - 1].toLowerCase()); await wait(pace(text[i - 1], kind) * (brisk ? .4 : priyaMode ? .55 : 1), g); }
     M.ot = .05;
     if (brisk) { speechUntil = performance.now() + cl(text.length * 28, 900, 1500); setTimeout(() => { if (B && B.text === text) dismiss(); }, cl(1500 + text.length * 45, 2600, 4200)); return; }
     const h = Math.max(hold ?? 0, readMs(text)); speechUntil = performance.now() + h + 1000; await wait(h, g); hide();
@@ -556,7 +556,7 @@ export function initMascot(S, audio, api) {
   const torchBusy = () => torchInProgress || !!torchAim;      // the torch and the mic share the same hand: never both
   const micHeld = () => !!M.micT && !torchBusy() && !M.prop && !DANCE_PROP[M.dance], isSinging = () => micHeld() && M.mic > .3;   // a held prop owns the paws; the mic waits its turn
   const PROPS = [['plant', 0, 0, 165, 250], ['books', 750, 0, 941, 290], ['headphones', 0, 960, 62, 1370], ['mug', 872, 1180, 941, 1400], ['sketchbook', 0, 1470, 165, 1672], ['oldbook', 835, 1550, 941, 1672]];
-  const props = () => { const sc = $('#scene')?.getBoundingClientRect(); if (!sc) return []; const u = sc.width / 941; return PROPS.map(([n, l, t, r, b]) => ({ n, l: sc.left + l * u, t: sc.top + t * u, r: sc.left + r * u, b: sc.top + b * u })); };
+  const props = () => { if (priyaTheme()) return []; const sc = $('#scene')?.getBoundingClientRect(); if (!sc) return []; const u = sc.width / 941; return PROPS.map(([n, l, t, r, b]) => ({ n, l: sc.left + l * u, t: sc.top + t * u, r: sc.left + r * u, b: sc.top + b * u })); };
   const nearTo = (tx, ty, w = 0) => { const rs = rects(), c = spots(rs); for (const k of [w / 2 + 50, w / 2 + 90, w / 2 + 130]) for (let a = 0; a < 360; a += 20) { const x = tx + Math.cos((a * Math.PI) / 180) * k, y = ty + Math.sin((a * Math.PI) / 180) * k * .8 + BH * .5; if (inV(x, y) && !hit(x, y, rs)) c.push({ x, y }); } c.sort((a, b) => Math.hypot(a.x - tx, a.y - BH * .5 - ty) - Math.hypot(b.x - tx, b.y - BH * .5 - ty)); return c[0]; };
   const nearSpot = (el) => { const r = el.getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height / 2; return { r, tx, ty, s: nearTo(tx, ty, r.width) }; };
   const reach = (tx, ty, max = 60) => { const u = size / 140, a = Math.atan2(ty - (M.y - 52 * u), tx - (M.x + 38 * u * M.face)), d = Math.hypot(tx - M.x, ty - M.y); arms(null, [((M.face > 0 ? a : Math.PI - a) * 180) / Math.PI, cl(d / u - 22, 18, max)]); };
@@ -1651,15 +1651,16 @@ export function initMascot(S, audio, api) {
     if (!namePanel.hidden) { if (playing) return vibe(g); await wait(450, g); return; }
     if (queue.length) return run(queue.shift(), g);
     if (!welcomed) {
-      welcomed = true; mood('happy', 3); arms(null, [-62, 30]);
-      if (priyaTheme()) {   // she is already sitting in her spot; the first thing she wonders is the prototype line
-        M.sit = 1; M.face = -1; hearts();
+      welcomed = true;
+      if (priyaTheme()) {   // she is already sitting in her spot, as in the prototype; no wave, just the wondering line
+        mood('curious', 3); arms(...REST); M.sit = 1; M.face = -1; hearts();
         await say('do headphones dream?', 'think', g, 1600);
         if (!visitorConsent) { openNamePanel(); return; }
         void sendVisitReport();
         setTimeout(() => { if (priyaTheme() && !playing && !tourOn) offer(); }, 30000);
         return;
       }
+      mood('happy', 3); arms(null, [-62, 30]);
       await say(visitorName ? `hey, ${visitorName}! good to see you again.` : L('hi'), 'say', g, 1000);
       if (!visitorConsent) { openNamePanel(); return; }
       void sendVisitReport();

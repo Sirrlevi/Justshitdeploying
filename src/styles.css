@@ -752,3 +752,125 @@ html.priya-revealing .scene__bg.priya-bg{animation:priyaScene 1.8s var(--ease)}
 }
 .theme-reset[hidden]{display:none}
 .theme-reset:hover,.theme-reset:focus-visible{color:#a95b6a;opacity:1}
+
+/* ───────── Priya, pixel-matched to Neeraj's prototype frame ─────────
+   Measured off the 756×1176 prototype content: deck 71.4% wide at left 14.3%,
+   bunny centre 72.4% with feet at 18.5% of the height, bubble to her left,
+   Hoor/seek/dots/tagline/icons down the lower half. The scene fills the whole
+   viewport height (no blank pink bands) and the extra height of a tall phone
+   is distributed between those rows, so the frame reads as the prototype. */
+html.priya .stage{--sw:min(100vw,calc(100svh * .56));--u:calc(var(--sw) / 941)}
+html.priya .scene{width:var(--sw);height:100svh;aspect-ratio:auto}
+html.priya .masthead{display:none}
+html.priya .scene::before{display:none}
+html.priya .priya-bg{
+  object-fit:fill;-webkit-mask-image:none;mask-image:none;
+  background:var(--priya-bg) center/100% 100% no-repeat;
+}
+html.priya .scene::after{background:radial-gradient(52% 34% at 50% 30%,rgba(255,244,236,.20),transparent 70%)}
+
+/* deck: the prototype's own plinth slab and record disc (priya-art.css) */
+html.priya .deck-fit{left:14.3%;top:19.6%;width:71.4%}
+html.priya .plinth{
+  border-radius:calc(26 * var(--k));background:#f3d3d6;
+  box-shadow:0 calc(22 * var(--k)) calc(34 * var(--k)) rgba(172,108,112,.34),0 calc(6 * var(--k)) calc(14 * var(--k)) rgba(172,108,112,.22),0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(150,90,96,.22);
+}
+html.priya .panel{inset:0;border-radius:calc(26 * var(--k));background:var(--priya-slab) center/100% 100% no-repeat;box-shadow:none}
+html.priya .frame,html.priya .inlay,html.priya .bevel,html.priya .light,html.priya .well,
+html.priya .strobe,html.priya .grooves,html.priya .label,html.priya .spindle,html.priya .decor{display:none}
+html.priya .engrave{left:calc(34 * var(--k));top:calc(768 * var(--k));font-size:calc(30 * var(--k));background:none;color:transparent;-webkit-text-fill-color:transparent;filter:none}
+html.priya .platter{
+  left:calc(50 * var(--k));top:calc(71 * var(--k));width:calc(759 * var(--k));height:calc(759 * var(--k));
+  background:none;box-shadow:0 calc(7 * var(--k)) calc(16 * var(--k)) rgba(164,96,104,.32);
+}
+html.priya .record{
+  left:0;top:0;width:calc(759 * var(--k));height:calc(759 * var(--k));
+  background:var(--priya-disc) center/100% 100% no-repeat;box-shadow:none;
+}
+html.priya .sheen{
+  left:calc(50 * var(--k));top:calc(71 * var(--k));width:calc(759 * var(--k));height:calc(759 * var(--k));opacity:.16;
+  -webkit-mask:radial-gradient(circle,transparent 33%,#000 42%);mask:radial-gradient(circle,transparent 33%,#000 42%);
+}
+html.priya .platter-hit{left:calc(50 * var(--k));top:calc(71 * var(--k));width:calc(759 * var(--k));height:calc(759 * var(--k))}
+
+/* hardware: rose-gold, prototype sizes, no sepia wash */
+html.priya .plate,html.priya .housing,html.priya .knob,html.priya .power,html.priya .dial,
+html.priya .lamp__bezel,html.priya .top-svg,html.priya .arm-svg{filter:none;transition:none}
+html.priya .plate{
+  left:calc(865 * var(--k));top:calc(95 * var(--k));width:calc(190 * var(--k));height:calc(190 * var(--k));
+  background:conic-gradient(from 40deg,#c39a76,#f0dcbf 55deg,#b0825f 120deg,#e3c6a4 190deg,#c9a37e 260deg,#a87c5c 320deg,#c39a76);
+  box-shadow:calc(4 * var(--k)) calc(7 * var(--k)) calc(16 * var(--k)) rgba(160,100,90,.38),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,246,232,.55),inset 0 0 0 calc(4 * var(--k)) rgba(150,100,80,.20);
+}
+html.priya .housing{
+  left:calc(896 * var(--k));top:calc(126 * var(--k));width:calc(128 * var(--k));height:calc(128 * var(--k));
+  background:conic-gradient(from 20deg,#b98a68,#eed9ba 45deg,#a87c5c 110deg,#e0c2a0 180deg,#c39a76 250deg,#9c7256 315deg,#b98a68);
+  box-shadow:calc(5 * var(--k)) calc(8 * var(--k)) calc(16 * var(--k)) rgba(160,100,90,.40),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,246,232,.5),inset 0 0 0 calc(4 * var(--k)) rgba(150,100,80,.22);
+}
+html.priya .housing__step{left:calc(15 * var(--k));top:calc(15 * var(--k));width:calc(98 * var(--k));height:calc(98 * var(--k));
+  background:conic-gradient(from 60deg,#d3ab87,#f7e8d2 60deg,#c09a76 140deg,#ecd3b4 230deg,#d3ab87);
+  box-shadow:calc(2 * var(--k)) calc(4 * var(--k)) calc(8 * var(--k)) rgba(160,100,90,.35),inset 0 0 0 calc(1.4 * var(--k)) rgba(255,250,240,.6)}
+html.priya .housing__cap{left:calc(43 * var(--k));top:calc(43 * var(--k));width:calc(42 * var(--k));height:calc(42 * var(--k));
+  background:conic-gradient(from 60deg,#c9a37e,#f4e4cb 60deg,#b0825f 140deg,#e8d0ae 230deg,#c9a37e);
+  box-shadow:0 0 0 calc(2 * var(--k)) rgba(140,95,75,.35),calc(1.5 * var(--k)) calc(3 * var(--k)) calc(6 * var(--k)) rgba(160,100,90,.4)}
+html.priya .trim{left:calc(1018 * var(--k));top:calc(178 * var(--k));width:calc(56 * var(--k));height:calc(56 * var(--k))}
+html.priya .dial__rotor{left:calc(5 * var(--k));top:calc(5 * var(--k));width:calc(46 * var(--k));height:calc(46 * var(--k))}
+html.priya .dial__cap{left:calc(7 * var(--k));top:calc(7 * var(--k));width:calc(32 * var(--k));height:calc(32 * var(--k))}
+html.priya .lamp{left:calc(856 * var(--k));top:calc(666 * var(--k));width:calc(48 * var(--k));height:calc(48 * var(--k))}
+html.priya .power{left:calc(814 * var(--k));top:calc(743 * var(--k));width:calc(92 * var(--k));height:calc(92 * var(--k));
+  background:conic-gradient(from 30deg,#c39a76,#f0dcbf 50deg,#b0825f 120deg,#e3c6a4 200deg,#c9a37e 280deg,#c39a76);
+  box-shadow:calc(4 * var(--k)) calc(7 * var(--k)) calc(15 * var(--k)) rgba(160,100,90,.38),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,246,232,.5)}
+html.priya .power__rotor{left:calc(13 * var(--k));top:calc(13 * var(--k));width:calc(66 * var(--k));height:calc(66 * var(--k))}
+html.priya .power__cap{left:calc(13 * var(--k));top:calc(13 * var(--k));width:calc(40 * var(--k));height:calc(40 * var(--k))}
+html.priya .knob{left:calc(934 * var(--k));top:calc(717 * var(--k));width:calc(112 * var(--k));height:calc(112 * var(--k));
+  background:conic-gradient(from 30deg,#c39a76,#f0dcbf 50deg,#b0825f 120deg,#e3c6a4 200deg,#c9a37e 280deg,#c39a76);
+  box-shadow:calc(4 * var(--k)) calc(7 * var(--k)) calc(15 * var(--k)) rgba(160,100,90,.38),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,246,232,.5)}
+html.priya .knob__rotor{left:calc(16 * var(--k));top:calc(16 * var(--k));width:calc(80 * var(--k));height:calc(80 * var(--k))}
+html.priya .knob__cap{left:calc(12 * var(--k));top:calc(12 * var(--k));width:calc(56 * var(--k));height:calc(56 * var(--k))}
+html.priya .knob__mark{left:calc(37.5 * var(--k));top:calc(13 * var(--k))}
+html.priya .knob__ticks,html.priya .power__plate{display:none}
+html.priya .arm-svg{filter:drop-shadow(calc(3 * var(--k)) calc(5 * var(--k)) calc(5 * var(--k)) rgba(150,95,90,.30))}
+html.priya .arm-tube-1{stroke:#8a6248;stroke-width:15}
+html.priya .arm-tube-2{stroke:#b98a68;stroke-width:13}
+html.priya .arm-tube-3{stroke:#d3ab87;stroke-width:10}
+html.priya .arm-tube-4{stroke:#ecd3b4;stroke-width:6.5}
+html.priya .arm-tube-5{stroke:#fff6ea;stroke-width:2.6}
+html.priya .arm-cw{fill:#c9a37e}
+html.priya .arm-cw-ring{fill:#9c7256}
+html.priya .arm-hplate{fill:#e0c2a0}
+html.priya .arm-head{fill:#c39a76}
+html.priya .arm-head-tip{fill:#a87c5c}
+
+/* caption rows at prototype heights, dusty-rose (not magenta) */
+html.priya .now{top:50.8%;width:min(66%,calc(620 * var(--u)))}
+html.priya .title{font-weight:400;font-size:max(26px,calc(63 * var(--u)));color:#9d5a63;text-shadow:none}
+html.priya .artist{font-size:max(13px,calc(34 * var(--u)));color:#b07a80;letter-spacing:.01em}
+html.priya .skip{color:#b5838a}
+html.priya .seek{top:60.2%;left:21.8%;width:56.4%}
+html.priya .seek__bar{background:rgba(190,140,148,.38)}
+html.priya .seek__fill{background:#d9a0a4}
+html.priya .seek__t{font-size:max(12px,calc(29 * var(--u)));color:#b07a80;letter-spacing:.06em}
+html.priya .dots{top:67.6%;width:min(64%,calc(600 * var(--u)))}
+html.priya .dot{font-size:max(10px,calc(22 * var(--u)));letter-spacing:.2em;color:#c09aa0}
+html.priya .dot.is-on{color:#9d5a63}
+html.priya .foot{top:78.4%;gap:calc(26 * var(--u))}
+html.priya .tagline{font-size:max(15px,calc(34 * var(--u)));color:#9d5a63}
+html.priya .links{gap:max(14px,calc(30 * var(--u)))}
+html.priya .links a{
+  width:max(54px,calc(124 * var(--u)));height:max(54px,calc(124 * var(--u)));color:#b06a74;
+  background:rgba(255,248,246,.18);
+  box-shadow:inset 0 0 0 1.5px rgba(185,118,128,.55);
+}
+html.priya .links svg{width:max(26px,calc(56 * var(--u)));height:max(26px,calc(56 * var(--u)));stroke-width:1.15}
+html.priya .theme-reset{font-size:10.5px;opacity:.34;margin-top:2px}
+
+/* bunny + bubble at prototype scale */
+html.priya .stm{--ms:clamp(78px,19.5vw,112px)}
+html.priya .mbub .mtx{font-size:15.5px;padding:8px 18px;max-width:min(252px,64vw)}
+html.priya .mbub,html.priya .mchip{--card-hi:#fff8f6;--card-lo:#fdebee;--card-line:rgba(216,160,168,.65);--card-ink:#8f5560}
+
+@media (max-height:560px) and (orientation:landscape){
+  html.priya .scene{width:100vw;height:100svh}
+  html.priya .deck-fit{left:auto;top:auto;width:var(--dw)}
+  html.priya .now,html.priya .seek,html.priya .dots,html.priya .foot{top:auto;left:auto}
+  html.priya .seek{width:100%}
+}
