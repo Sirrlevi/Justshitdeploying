@@ -11,7 +11,7 @@ export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
   cream:    { base: '#e3caa0', deep: '#a9815a', tip: '#fbeac9', cream: '#fbefda', creamTip: '#fffdf6', inner: '#f0aca4', bean: '#e59a90', brow: '#6b4830', iris: '#8a5a2c', nose: '#b4685f', claw: '#f3e6c8' },
   midnight: { base: '#5c4639', deep: '#2b1d16', tip: '#957763', cream: '#e8d5b6', creamTip: '#fff4de', inner: '#d88d84', bean: '#d9867d', brow: '#1f120b', iris: '#c48a3a', nose: '#2a1611', claw: '#f3e6c8' },
-  priya:    { base: '#f3d9d2', deep: '#c99a94', tip: '#fff6f0', cream: '#fff8f2', creamTip: '#ffffff', inner: '#f4a9bc', bean: '#f29bb0', brow: '#9a6a62', iris: '#7a4034', nose: '#e58a9a', claw: '#fff2ec' },
+  priya:    { base: '#f6e7de', deep: '#d3aca2', tip: '#fffaf5', cream: '#fffaf3', creamTip: '#ffffff', inner: '#f2a7b8', bean: '#f29bb0', brow: '#9a6a62', iris: '#6e3527', nose: '#e58a9a', claw: '#fff2ec' },
 };
 
 const TAU = Math.PI * 2, STRIDE = 16, HALF = 140, CY = 21, EYE_DIST = 620;
@@ -200,7 +200,7 @@ const FEEL = {
 const EAR = { rest: [[23, 22, 0], [40, -1, 8]], up: [[9, 28, 0], [21, 50, 4]], droop: [[25, 5, 2], [27, -34, 12]], back: [[22, 9, -14], [45, -8, -20]] };
 /* Priya's bunny ears: long lops that drape down beside her cheeks, under the headphone cups,
    tips ending near her tummy. Even "up" only lifts them a little — they never stand. */
-const EAR_BUNNY = { rest: [[30, 12, 6], [34, -68, 17]], up: [[25, 24, 6], [29, -40, 18]], droop: [[31, 3, 7], [32, -80, 20]], back: [[32, 7, -15], [40, -46, -17]] };
+const EAR_BUNNY = { rest: [[29, 10, 7], [33, -80, 18]], up: [[24, 22, 7], [28, -52, 19]], droop: [[30, 2, 8], [31, -90, 21]], back: [[31, 6, -15], [39, -56, -17]] };
 
 export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
   const canvas = document.createElement('canvas');
@@ -337,7 +337,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
         return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? (bunny ? 1.35 : 1) : .4)), [0, 0, 0]);
       };
       const base = xf(body, rest), bend = spring(key + 'c', at(0), dt, 300, 24, 12), tip = spring(key + 't', at(1), dt, bunny ? 95 : 150, bunny ? 8.5 : 11.5, bunny ? 30 : 22);
-      if (bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (7.5 + 10 * Math.sin(Math.PI * (.07 + .86 * t)) ** .85) * cap(t, .82), th: (t) => (3.4 + 1.4 * Math.sin(Math.PI * t)) * cap(t, .86), fur: (t) => 2.5 + 1.3 * smooth(.55, 1, t) });
+      if (bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (6.5 + 7.5 * Math.sin(Math.PI * (.07 + .86 * t)) ** .85) * cap(t, .82), th: (t) => (3.2 + 1.3 * Math.sin(Math.PI * t)) * cap(t, .86), fur: (t) => 2.5 + 1.3 * smooth(.55, 1, t) });
       else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), th: (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
       return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
     });

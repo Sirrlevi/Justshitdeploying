@@ -288,11 +288,6 @@ const DRAW = {
       s('cyl', chain(F, Mt(0, 13.2, 0), Ms(6.4, .9, 6.4)), [.98, .80, .70], { gloss: .95, tight: 46, metal: .85 });
       s('ball', chain(F, Mt(0, 14.3, 0), Ms(1.7)), [1.0, .80, .88], { gloss: .9, tight: 40 });
     }
-    // the bow, perched on the band above her right ear
-    const bow = [.93, .48, .60], bowSf = { gloss: .62, tight: 30, mat: 3, scale: 1.2, amt: .16 };
-    s('ball', chain(B, Mt(24, 51.5, 20), Mz(.28), Ms(10.5, 6.8, 4)), bow, bowSf);
-    s('ball', chain(B, Mt(42, 56.5, 20), Mz(.28), Ms(10.5, 6.8, 4)), bow, bowSf);
-    s('ball', chain(B, Mt(33, 54, 21.5), Ms(4.6, 4.6, 4)), [.88, .40, .53], bowSf);
   },
   shades(c, layer) {
     if (layer !== 'front') return;
