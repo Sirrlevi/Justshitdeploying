@@ -33,6 +33,7 @@ float rimTerm(vec3 n) { return pow(1.0 - clamp(n.z, 0.0, 1.0), 2.3) * smoothstep
 const PAINT = `
 uniform vec3 uBase, uTip, uDeep, uCream, uCreamTip, uInner, uBean, uBrowCol;
 uniform sampler3D uNoise;
+uniform float uBunny;                 // 1 in Priya mode: the lop-eared bunny, not Static
 vec3 coat(float h) { return mix(mix(uDeep, uBase, smoothstep(0.0, 0.5, h)), uTip, smoothstep(0.5, 1.0, h)); }
 vec3 pale(float h) { return mix(uCream * 0.90, uCreamTip, smoothstep(0.0, 1.0, h)); }
 float blob(vec2 p, vec2 c, vec2 r, float a, float b) { return 1.0 - smoothstep(a, b, length((p - c) / r)); }
@@ -45,13 +46,14 @@ vec3 bodyColor(vec3 r, float h, out float groove) {
   float blaze = blob(f + wob * 6.0, vec2(0.0, 6.0), vec2(5.5, 27.0), 0.55, 1.15);
   float belly = blob(f + wob * 7.0, vec2(0.0, -34.0), vec2(26.0, 19.0), 0.82, 1.08);
   float w = max(max(muzzle, belly), max(mask * 0.80, blaze * 0.70)) * front;
+  w = clamp(w + uBunny * 0.22 * front, 0.0, 1.0);                                   // the bunny is cream all over her front
   vec3 c = coat(h);
-  c = mix(c, c * vec3(0.76, 0.70, 0.66), smoothstep(26.0, 46.0, r.y) * 0.60);       // darker crown
+  c = mix(c, c * vec3(0.76, 0.70, 0.66), smoothstep(26.0, 46.0, r.y) * mix(0.60, 0.16, uBunny));   // darker crown (barely, on the bunny)
   c *= 0.90 + 0.22 * texture(uNoise, r / 43.0 + 0.37).r;                            // mottling, like a real coat
   c = mix(c, pale(h), w);
-  // the record on its tummy: fine grooves around the brass button
+  // the record on its tummy: fine grooves around the brass button (the bunny wears a heart charm instead)
   float d = length(f - vec2(0.0, -31.0));
-  groove = smoothstep(0.24, 0.46, abs(fract(d / 3.7) - 0.5)) * smoothstep(6.5, 8.0, d) * (1.0 - smoothstep(16.0, 19.0, d)) * front;
+  groove = smoothstep(0.24, 0.46, abs(fract(d / 3.7) - 0.5)) * smoothstep(6.5, 8.0, d) * (1.0 - smoothstep(16.0, 19.0, d)) * front * (1.0 - uBunny * 0.85);
   c = mix(c, c * vec3(0.74, 0.62, 0.52), groove * 0.85);
   return c;
 }`;
@@ -118,11 +120,11 @@ void main() {
       vec2 s = vec2(vRest.x + 50.0, 66.0 - vRest.y);                         // SVG space: the face is laid out as before
       // blush
       float bl = max(blob(s, vec2(21.5, 67.0), vec2(8.5, 5.4), 0.35, 1.25), blob(s, vec2(78.5, 67.0), vec2(8.5, 5.4), 0.35, 1.25));
-      col = mix(col, uBean, bl * clamp(uMouth.w, 0.0, 1.0));
+      col = mix(col, uBean, bl * clamp(uMouth.w + uBunny * 0.38, 0.0, 1.0));        // the bunny blushes even at rest
       // eye sockets
       float e = length((vec2(abs(vRest.x), vRest.y) - vec2(16.5, 19.0)) / vec2(11.6, 14.0));
       grow = min(grow, smoothstep(1.02, 1.42, e));
-      col = mix(col, uBrowCol, (1.0 - smoothstep(0.98, 1.12, e)) * 0.48 * (1.0 - 0.6 * uShut));     // softer ring round shut eyes
+      col = mix(col, uBrowCol, (1.0 - smoothstep(0.98, 1.12, e)) * mix(0.48, 0.16, uBunny) * (1.0 - 0.6 * uShut));     // softer ring round shut eyes
       // nose bed
       grow = min(grow, smoothstep(0.85, 1.5, length((vRest.xy - vec2(0.0, -2.6)) / vec2(5.4, 4.0))));
       grow = min(grow, smoothstep(0.95, 1.55, length(vRest.xy - vec2(0.0, -31.0)) / 5.6));
@@ -181,9 +183,9 @@ void main() {
       if (ink > 0.0) bare = vec4(mix(bare.rgb, vec3(0.24, 0.10, 0.07), ink), max(bare.a, ink));
       grow = min(grow, 1.0 - clamp(bare.a * 1.6, 0.0, 1.0));
     }
-  } else if (uPart == 1) {                        // ear: warm pink inside
-    float inner = smoothstep(0.30, 0.72, vData.z) * smoothstep(0.08, 0.26, vData.y) * (1.0 - smoothstep(0.66, 0.88, vData.y));
-    col = coat(h) * (1.0 - 0.34 * smoothstep(0.55, 1.0, vData.y));
+  } else if (uPart == 1) {                        // ear: warm pink inside (the bunny's pink runs nearly the whole lop)
+    float inner = smoothstep(mix(0.30, 0.02, uBunny), mix(0.72, 0.42, uBunny), vData.z) * smoothstep(0.08, 0.26, vData.y) * (1.0 - smoothstep(mix(0.66, 0.90, uBunny), mix(0.88, 0.99, uBunny), vData.y));
+    col = coat(h) * (1.0 - mix(0.34, 0.10, uBunny) * smoothstep(0.55, 1.0, vData.y)) * mix(vec3(1.0), vec3(1.03, 0.88, 0.90), uBunny);
     col = mix(col, uInner * (0.60 + 0.42 * smoothstep(0.10, 0.75, vData.y) + 0.16 * h), inner);
     grow = 1.0 - inner * 0.55;
   } else if (uPart == 2) {                        // arm, fading into a pale paw
@@ -342,7 +344,7 @@ in vec3 vN, vRest;                    // vRest.xy: -1..1 across the eye
 uniform vec2 uLook;
 uniform vec4 uLid;                    // cover, tilt (radians), lower lid, pupil size
 uniform vec3 uLidCol, uDeep, uIris;
-uniform float uDizzy, uTime, uMonster, uSide, uSpark, uJoy;
+uniform float uDizzy, uTime, uMonster, uSide, uSpark, uJoy, uBunny;
 uniform sampler3D uNoise;
 out vec4 o;
 void main() {
@@ -395,9 +397,9 @@ void main() {
   float lid = max(max(upper, lower), closed);
   if (lid > 0.0) {
     float fuzz = texture(uNoise, vec3(p * 0.45, 0.31 * uSide)).r, fine = texture(uNoise, vec3(p * 1.25, 0.67)).r;
-    vec3 skin = toLin(uLidCol * (0.70 + 0.34 * fuzz + 0.24 * fine));                    // short velvet, not bare skin
+    vec3 skin = toLin(mix(uLidCol, vec3(0.96, 0.72, 0.74), uBunny * 0.45) * (0.70 + 0.34 * fuzz + 0.24 * fine));   // short velvet, not bare skin; a wash of pink shadow on the bunny
     vec3 lidLit = shade(skin, n, 0.98);
-    float lash = max((1.0 - smoothstep(0.4, 1.7, abs(q.y - edge))) * upper * (1.0 - closed), uLid.z > 0.01 ? (1.0 - smoothstep(0.04, 0.13, abs(le - 1.0))) * step(0.3, lower) : 0.0);
+    float lash = max((1.0 - smoothstep(0.4, mix(1.7, 2.6, uBunny), abs(q.y - edge))) * upper * (1.0 - closed), uLid.z > 0.01 ? (1.0 - smoothstep(0.04, 0.13, abs(le - 1.0))) * step(0.3, lower) : 0.0);   // longer lashes on the bunny
     float shutY = mix(4.0 - x * x * 0.040, -1.5 + x * x * 0.075, uJoy);             // asleep the line smiles, delighted it arches
     float shutLine = 1.0 - smoothstep(1.0 + 0.3 * uJoy, 2.2 + 0.4 * uJoy, abs(y - shutY));
     lash = mix(lash, shutLine * step(abs(x), 9.4), closed);
@@ -424,12 +426,18 @@ void main() {
 export const SPRITE_FS = HEAD + `
 in vec2 vUv;
 uniform vec4 uColor;
-uniform int uMode;                    // 0 soft shadow, 1 glow, 2 static spark
+uniform int uMode;                    // 0 soft shadow, 1 glow, 2 static spark, 3 heart
 out vec4 o;
 void main() {
   float r = length(vUv), a;
   if (uMode == 0) a = 1.0 - smoothstep(0.15, 1.0, r);
   else if (uMode == 1) a = pow(max(1.0 - r, 0.0), 2.2);
+  else if (uMode == 3) {              // a plump little heart (the bunny's charm and the one over her head)
+    vec2 p = vUv * vec2(1.12, 1.02); p.y += 0.22;
+    float d = pow(p.x * p.x + p.y * p.y - 0.62, 3.0) - p.x * p.x * p.y * p.y * p.y;
+    a = 1.0 - smoothstep(-0.015, 0.05, d);
+    a *= 0.82 + 0.18 * smoothstep(0.6, -0.4, vUv.y);          // soft shading, lighter at the top
+  }
   else a = max(max(1.0 - abs(vUv.x) * 9.0 - abs(vUv.y), 1.0 - abs(vUv.y) * 9.0 - abs(vUv.x)), max(1.0 - r * 3.2, 0.0));
   a = clamp(a, 0.0, 1.0) * uColor.a;
   o = vec4(uColor.rgb * a, a);

@@ -526,137 +526,229 @@ a{color:inherit}
 @keyframes mragep{0%,100%{opacity:1}50%{opacity:.5}}
 @media (prefers-reduced-motion:reduce){.mrage{display:none}}
 
-/* ───────── Priya mode: the blush & rose-gold theme (from the prototype): pink blossoms, playlist, rose-gold deck ───────── */
+/* ───────── Priya mode: blush & rose-gold, matched to the prototype ─────────
+   Cherry blossoms and lace on blush paper, a pink lacquer deck with rose-gold
+   hardware, a light-pink record, dusty-rose serif caption, and the mascot
+   transformed into a lop-eared bunny in pink headphones (mascot-fur.js). */
 html.priya{color-scheme:light}
 html.priya body{
-  background:radial-gradient(circle at 50% 18%,#fdf3ef 0%,#f8e6e2 46%,#f4dbdd 100%);
+  background:radial-gradient(circle at 50% 16%,#fdf4ef 0%,#f9e7e3 46%,#f3d9dc 100%);
   color:#a35666;
-  transition:background-color 1.2s ease;
 }
 /* the themed scene art takes over from the dark desk photo, with a slow cross-fade */
-.priya-bg{opacity:0;transition:opacity 1.3s var(--ease)}
+.priya-bg{opacity:0;transition:opacity 1.6s var(--ease)}
 .is-ready .priya-bg{opacity:0}
 html.priya .scene__bg:not(.priya-bg){opacity:0}
 html.priya .priya-bg{opacity:1}
-html.priya .scene::after{background:radial-gradient(48% 40% at var(--lamp-x,42%) var(--lamp-y,38%),rgba(255,240,230,.4),transparent 70%)}
+html.priya .scene::after{background:radial-gradient(48% 40% at var(--lamp-x,42%) var(--lamp-y,38%),rgba(255,242,232,.42),transparent 70%)}
+/* a soft blush patch over the empty speech-pill ghost baked into the scene art */
+html.priya .scene::before{
+  content:"";position:absolute;z-index:1;left:9%;top:-1%;width:64%;height:13%;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(247,227,220,.94) 38%,rgba(247,227,220,0) 72%);
+  filter:blur(14px);pointer-events:none;
+}
 
-/* deck: pink lacquer plinth and rose-gold hardware */
-html.priya .plinth,
-html.priya .panel,
-html.priya .bevel{transition:background-color 1.2s ease,box-shadow 1.2s ease}
+/* the deck sits a touch wider and higher than the walnut one, as in the prototype */
+html.priya .deck-fit{
+  left:calc(66 * var(--u));top:calc(346 * var(--u));width:calc(809 * var(--u));
+  transition:opacity 1s var(--ease),transform 1.1s var(--ease),left 1.5s var(--ease),top 1.5s var(--ease),width 1.5s var(--ease);
+}
+
+/* deck: pink lacquer plinth, recessed blush panel, rose-gold hairline */
+html.priya .plinth,html.priya .panel,html.priya .bevel{transition:background-color 1.4s ease,box-shadow 1.4s ease}
 html.priya .plinth{
-  background:linear-gradient(160deg,#fbe7e7 0%,#f4d0d5 55%,#e9bcc4 100%);
-  box-shadow:0 calc(28 * var(--k)) calc(54 * var(--k)) rgba(186,115,124,.4),0 calc(10 * var(--k)) calc(20 * var(--k)) rgba(186,115,124,.24),0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(150,90,96,.28);
+  border-radius:calc(30 * var(--k));
+  background:linear-gradient(158deg,#fcebe9 0%,#f6d8db 52%,#eec3cb 100%);
+  box-shadow:0 calc(30 * var(--k)) calc(56 * var(--k)) rgba(186,115,124,.38),0 calc(10 * var(--k)) calc(22 * var(--k)) rgba(186,115,124,.22),0 calc(2 * var(--k)) calc(5 * var(--k)) rgba(150,90,96,.26),inset 0 calc(2 * var(--k)) 0 rgba(255,255,255,.9);
 }
 html.priya .panel{
-  background:radial-gradient(120% 100% at 30% 0%,rgba(255,251,249,.9),transparent 56%),linear-gradient(160deg,#fdeeeb 0%,#f8dadd 42%,#efc5cc 100%);
+  inset:calc(12 * var(--k));border-radius:calc(22 * var(--k));
+  background:radial-gradient(115% 95% at 28% 0%,rgba(255,252,249,.95),transparent 55%),linear-gradient(162deg,#fdeeed 0%,#f9dbde 44%,#f0c7ce 100%);
+  box-shadow:inset 0 0 0 calc(1.4 * var(--k)) rgba(198,140,148,.34),inset 0 calc(3 * var(--k)) calc(10 * var(--k)) rgba(255,255,255,.65),inset 0 calc(-8 * var(--k)) calc(18 * var(--k)) rgba(205,140,150,.18);
+}
+html.priya .inlay{
+  display:block;inset:calc(24 * var(--k));border-radius:calc(17 * var(--k));
+  box-shadow:inset 0 0 0 calc(1.2 * var(--k)) rgba(202,146,152,.30),inset 0 calc(1.4 * var(--k)) 0 rgba(255,255,255,.55);
 }
 html.priya .bevel{
-  box-shadow:inset 0 calc(2 * var(--k)) 0 rgba(255,255,255,.85),inset calc(2 * var(--k)) 0 0 rgba(255,255,255,.45),inset 0 calc(-3 * var(--k)) 0 rgba(196,128,134,.32),inset 0 0 calc(36 * var(--k)) rgba(255,246,242,.55);
+  border-radius:calc(30 * var(--k));
+  box-shadow:inset 0 calc(2 * var(--k)) 0 rgba(255,255,255,.9),inset calc(2 * var(--k)) 0 0 rgba(255,255,255,.45),inset 0 calc(-3 * var(--k)) 0 rgba(196,128,134,.30),inset 0 0 calc(38 * var(--k)) rgba(255,246,242,.5);
 }
 html.priya .engrave{
-  background:linear-gradient(180deg,#fffdf8 0%,#efd9c3 40%,#b9836a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 calc(1 * var(--k)) 0 rgba(160,95,100,.5));
+  left:calc(54 * var(--k));top:calc(798 * var(--k));
+  font-size:calc(31 * var(--k));letter-spacing:.15em;
+  background:linear-gradient(180deg,#eccda4 0%,#c08a63 55%,#9a684a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 calc(1 * var(--k)) 0 rgba(255,246,238,.75));
 }
 html.priya .light{
-  background:radial-gradient(95% 85% at var(--lx,22%) var(--ly,6%),rgba(255,247,241,.45),transparent 62%),linear-gradient(158deg,transparent 50%,rgba(190,120,130,.14));
+  border-radius:calc(30 * var(--k));
+  background:radial-gradient(95% 85% at var(--lx,22%) var(--ly,6%),rgba(255,248,242,.42),transparent 62%),linear-gradient(158deg,transparent 52%,rgba(190,120,130,.13));
 }
 html.priya .well{
-  background:#e7b3bc;
-  box-shadow:inset calc(6 * var(--k)) calc(8 * var(--k)) calc(18 * var(--k)) rgba(150,80,90,.35),0 calc(1.6 * var(--k)) 0 rgba(255,255,255,.65),0 0 0 calc(4 * var(--k)) rgba(232,190,196,.55);
+  background:#e9bcc2;
+  box-shadow:inset calc(6 * var(--k)) calc(8 * var(--k)) calc(18 * var(--k)) rgba(150,80,90,.34),0 calc(1.6 * var(--k)) 0 rgba(255,255,255,.7),0 0 0 calc(4 * var(--k)) rgba(238,200,205,.6);
 }
 html.priya .platter{
-  background:radial-gradient(circle,#f8d8dc 0 88%,#e8b0ba 95%,#f9e2e4 100%);
-  box-shadow:0 calc(3 * var(--k)) calc(8 * var(--k)) rgba(180,110,120,.35),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,255,255,.55),inset 0 0 0 calc(4 * var(--k)) rgba(190,120,130,.16);
-  transition:background-color 1.2s ease,box-shadow 1.2s ease;
+  background:radial-gradient(circle,#f7d6da 0 88%,#e9b2bc 95%,#f9e3e5 100%);
+  box-shadow:0 calc(3 * var(--k)) calc(9 * var(--k)) rgba(180,110,120,.34),inset 0 0 0 calc(1.5 * var(--k)) rgba(255,255,255,.6),inset 0 0 0 calc(4 * var(--k)) rgba(190,120,130,.15);
+  transition:background-color 1.4s ease,box-shadow 1.4s ease;
 }
-html.priya .strobe,
-html.priya .strobe::after{background:repeating-conic-gradient(from 0deg,#e3a6b0 0 1.5deg,#fbe6e8 1.5deg 3deg)}
+/* the beaded rose-gold ring round the record */
+html.priya .strobe,html.priya .strobe::after{background:repeating-conic-gradient(from 0deg,#c0836c 0 1.25deg,#f6d7c9 1.25deg 3deg)}
 html.priya .record{
-  background:#f0bcc6 url(/assets/priya-grooves.webp) 0 0/100% 100%;
-  box-shadow:0 0 0 calc(1 * var(--k)) rgba(205,140,150,.6),0 calc(2 * var(--k)) calc(7 * var(--k)) rgba(180,110,120,.35);
-  transition:background-color 1.2s ease,box-shadow 1.2s ease;
+  background:
+    radial-gradient(circle at 36% 30%,rgba(255,255,255,.38),transparent 56%),
+    repeating-radial-gradient(circle,rgba(255,255,255,.10) 0 1px,rgba(190,120,135,.07) 1px 2px,transparent 2px 3.5px),
+    radial-gradient(circle,#fbe9e4 0 30%,#f6ccd4 39%,#f2bcc7 62%,#edaebc 86%,#e79dab 100%);
+  box-shadow:0 0 0 calc(1.2 * var(--k)) rgba(196,130,140,.55),0 calc(2 * var(--k)) calc(8 * var(--k)) rgba(180,110,120,.34);
+  transition:background-color 1.4s ease,box-shadow 1.4s ease;
 }
 html.priya .grooves{visibility:hidden}
-html.priya .gap{border-color:#e2a7b1;box-shadow:0 0 0 calc(1.4 * var(--k)) rgba(220,170,178,.55),inset 0 0 0 calc(1.4 * var(--k)) rgba(255,240,240,.5),0 0 calc(5 * var(--k)) rgba(190,120,130,.3)}
-html.priya .label{background:url(/assets/priya-label.webp) 0 0/100% 100%;border-radius:50%;box-shadow:0 0 0 calc(2 * var(--k)) rgba(205,140,150,.65),inset 0 0 calc(6 * var(--k)) rgba(180,110,120,.25)}
-html.priya .label img{opacity:0}
-html.priya .sheen{opacity:.55}
-html.priya .plate,html.priya .housing,html.priya .knob,html.priya .power,html.priya .dial,html.priya .lamp__bezel,html.priya .spindle,html.priya .decor,html.priya .top-svg,html.priya .arm-svg{
-  filter:sepia(.5) saturate(1.2) hue-rotate(-12deg) brightness(1.15) contrast(.95) drop-shadow(0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(170,100,90,.22));
-  transition:filter 1.2s ease;
+html.priya .gap{border-color:#eab6be;box-shadow:0 0 0 calc(1.4 * var(--k)) rgba(226,178,186,.55),inset 0 0 0 calc(1.4 * var(--k)) rgba(255,242,242,.55),0 0 calc(5 * var(--k)) rgba(190,120,130,.28)}
+html.priya .label{
+  background:
+    repeating-radial-gradient(circle,rgba(190,150,130,.07) 0 1px,transparent 1px 5px),
+    radial-gradient(circle,#fdf4e8 0 55%,#faeedc 85%,#eed8be 100%);
+  border-radius:50%;box-shadow:0 0 0 calc(2 * var(--k)) rgba(211,152,140,.6),inset 0 0 calc(7 * var(--k)) rgba(190,130,120,.22);
 }
+html.priya .label img{opacity:0}
+html.priya .sheen{opacity:.4}
 
-/* caption: dusty-rose serif text, rose-gold progress, outlined rose icons */
-html.priya .title{color:#b25b6a;text-shadow:0 1px 10px rgba(255,245,240,.7);transition:color 1.2s ease}
-html.priya .artist{color:#c18690;transition:color 1.2s ease}
-html.priya .skip{color:#c18690}
-html.priya .skip:hover{color:#b25b6a;background:rgba(210,140,150,.1)}
+/* hardware: everything steel turns rose-gold, black knob centres included */
+html.priya .plate,html.priya .housing,html.priya .knob,html.priya .power,html.priya .dial,html.priya .lamp__bezel,html.priya .spindle,html.priya .decor,html.priya .top-svg,html.priya .arm-svg{
+  filter:sepia(.62) saturate(1.45) hue-rotate(-16deg) brightness(1.17) contrast(.94) drop-shadow(0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(170,100,90,.22));
+  transition:filter 1.4s ease;
+}
+html.priya .power__skirt{background:repeating-conic-gradient(from 0deg,#a87c64 0 3.2deg,#d9b294 3.2deg 6.4deg)}
+html.priya .power__cap{background:conic-gradient(from 40deg,#c99a76,#f2ddc2 60deg,#b98a68 150deg,#e6c9a8 240deg,#c99a76)}
+html.priya .power__mark{background:#fff6ea}
+html.priya .knob__knurl{background:repeating-conic-gradient(from 0deg,#bd9276 0 2.4deg,#efd3ba 2.4deg 4.8deg)}
+html.priya .knob__cap{background:conic-gradient(from 20deg,#d3ab87,#f7e8d2 60deg,#c09a76 140deg,#ecd3b4 230deg,#d3ab87)}
+html.priya .knob__mark,html.priya .dial__mark{background:#8a5a4a}
+html.priya .dial__well{background:#eac4b8;box-shadow:inset calc(2 * var(--k)) calc(3 * var(--k)) calc(7 * var(--k)) rgba(160,100,95,.55),0 calc(1 * var(--k)) 0 rgba(255,255,255,.7)}
+html.priya .dial__knurl{background:repeating-conic-gradient(from 0deg,#b98a6e 0 2.4deg,#e8c8ac 2.4deg 4.8deg)}
+html.priya .dial__cap{background:conic-gradient(from 30deg,#d3ab87,#f7e8d2 60deg,#c09a76 140deg,#ecd3b4 230deg,#d3ab87)}
+html.priya .lamp__glow{background:radial-gradient(circle,rgba(255,190,190,.65),rgba(255,160,175,.22) 36%,transparent 68%)}
+html.priya .lamp__lens{background:radial-gradient(circle at 42% 38%,#fff3e2,#f6c3c9 58%,#df9aa8);box-shadow:inset 0 0 0 calc(1.5 * var(--k)) rgba(170,105,110,.45),inset 0 calc(2 * var(--k)) calc(5 * var(--k)) rgba(170,105,110,.35)}
+
+/* caption: dusty-rose serif, upright title, rose-gold progress, outlined rose icons */
+html.priya .now{top:calc(1046 * var(--u));width:max(calc(520 * var(--u)),260px)}
+html.priya .title{font-style:normal;font-weight:500;font-size:max(28px,calc(56 * var(--u)));color:#aa5766;text-shadow:0 1px 12px rgba(255,246,241,.8);transition:color 1.2s ease}
+html.priya .artist{font-size:max(13px,calc(25 * var(--u)));color:#bf828d;letter-spacing:.02em;transition:color 1.2s ease}
+html.priya .skip{color:#c08a93}
+html.priya .skip svg{stroke-width:1}
+html.priya .skip:hover{color:#a25466;background:rgba(210,140,150,.1)}
 html.priya .skip:active{background:rgba(210,140,150,.16)}
-html.priya .seek__bar{background:rgba(210,150,155,.28);transition:background-color 1.2s ease}
-html.priya .seek__fill{background:linear-gradient(90deg,#e8b7ac,#d7959f);transition:background-color 1.2s ease}
-html.priya .seek__knob{background:#fdf3ec;box-shadow:0 0 calc(12 * var(--u)) rgba(255,196,170,.75),0 1px 3px rgba(180,110,120,.35);transition:background-color 1.2s ease}
-html.priya .seek__t{color:#c18690}
-html.priya .dot{color:#c79aa1;transition:opacity .32s var(--ease),transform .32s var(--ease),color .32s var(--ease),filter .32s var(--ease)}
+html.priya .seek{top:calc(1176 * var(--u));left:calc(252 * var(--u));width:calc(440 * var(--u))}
+html.priya .seek__bar{height:max(2px,calc(2.4 * var(--u)));background:rgba(198,138,148,.34);transition:background-color 1.2s ease}
+html.priya .seek__fill{background:linear-gradient(90deg,#e9b7a8,#d98f9c)}
+html.priya .seek__knob{width:max(11px,calc(13 * var(--u)));height:max(11px,calc(13 * var(--u)));background:#fff6ec;box-shadow:0 0 calc(13 * var(--u)) rgba(255,198,175,.85),0 1px 3px rgba(180,110,120,.35)}
+html.priya .seek__t{font-size:max(11px,calc(15 * var(--u)));letter-spacing:.08em;color:#b9838d}
+html.priya .dots{top:max(calc(1266 * var(--u)),calc(1176 * var(--u) + 44px));width:min(calc(100% - 20px),calc(560 * var(--u)))}
+html.priya .dot{font-size:max(9px,calc(16 * var(--u)));letter-spacing:.16em;color:#c79aa1;opacity:.62}
 html.priya .dot i{background:#e9c4c8}
-html.priya .dot:hover{color:#b25b6a}
-html.priya .dot.is-on{color:#a94d60}
-html.priya .dot.is-on i{background:#e2a68f;box-shadow:0 0 calc(10 * var(--u)) rgba(255,204,170,.9)}
-html.priya .hint{color:#c18690;transition:color 1.2s ease}
-html.priya .tagline{color:#a95666;transition:color 1.2s ease}
+html.priya .dot:hover{color:#a25466;opacity:.85}
+html.priya .dot.is-on{color:#9e4c5e;opacity:1}
+html.priya .dot.is-on i{background:#e2a68f;box-shadow:0 0 calc(11 * var(--u)) rgba(255,204,170,.95)}
+html.priya .hint{display:none}
+html.priya .foot{top:max(calc(1404 * var(--u)),calc(1176 * var(--u) + 108px));gap:calc(21 * var(--u))}
+html.priya .tagline{font-size:max(14px,calc(27 * var(--u)));color:#a95666;transition:color 1.2s ease}
+html.priya .links{gap:max(17px,calc(38 * var(--u)))}
 html.priya .links a{
+  width:max(48px,calc(74 * var(--u)));height:max(48px,calc(74 * var(--u)));
   color:#b46a76;
   background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);
-  box-shadow:inset 0 0 0 1.5px rgba(196,130,140,.65),0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(180,110,120,.16);
+  box-shadow:inset 0 0 0 1.5px rgba(190,120,132,.55),0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(180,110,120,.15);
 }
+html.priya .links svg{width:max(25px,calc(38 * var(--u)));height:max(25px,calc(38 * var(--u)));stroke-width:1.05}
 html.priya .links a:hover,html.priya .links a:focus-visible{
   color:#a25466;
   box-shadow:inset 0 0 0 1.5px rgba(190,120,132,.95),0 0 calc(16 * var(--u)) rgba(255,190,190,.5),0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(180,110,120,.18);
 }
 
-/* the mascot's cards, chip, name prompt and sparkles, in the same blush palette */
+/* the bunny herself: a little bigger than Static, pink focus ring */
+html.priya .stm{--ms:clamp(68px,17.5vmin,110px)}
+html.priya .stm:focus-visible{outline-color:#e39aa8}
+
+/* her cards: a pale-pink pill bubble with a heart on the corner, as in the prototype */
 html.priya .mbub,html.priya .mchip,html.priya .mname,html.priya .mpaint{
-  --card-hi:#fff3f3;--card-lo:#f9dfe3;--card-brass:#d99aa6;--card-line:rgba(214,150,160,.65);--card-ink:#9e4f61;--card-mute:#c68f99;
+  --card-hi:#fff8f6;--card-lo:#fde8eb;--card-brass:#e3a7b2;--card-line:rgba(216,150,160,.8);--card-ink:#9c5563;--card-mute:#c08d97;
 }
-html.priya .mbub svg{filter:drop-shadow(0 8px 14px rgba(185,120,130,.28)) drop-shadow(0 0 12px rgba(255,205,215,.6))}
-html.priya .mbub .mtx{font-weight:500}
-html.priya .mchip{box-shadow:0 10px 22px rgba(185,120,130,.25),0 0 14px rgba(255,205,215,.5),inset 0 1px 0 #fff}
-html.priya .mchip button{background:#e19aa8;color:#fff8f6}
-html.priya .mchip button+button{color:#b77783;box-shadow:inset 0 0 0 1px rgba(214,150,160,.4)}
-html.priya .mname{box-shadow:0 14px 30px rgba(185,120,130,.28),inset 0 1px 0 #fff}
-html.priya .mname__input{background:#fff7f6;border-color:rgba(214,150,160,.45);color:#8f4355}
+html.priya .mbub svg{filter:drop-shadow(0 8px 15px rgba(185,120,130,.26)) drop-shadow(0 0 13px rgba(255,205,215,.65))}
+html.priya .mbub .mtx{font-size:14px;font-weight:500;padding:9px 17px;max-width:min(236px,62vw)}
+html.priya .mbub .mtx::after{
+  content:"♥";position:absolute;right:-7px;top:-17px;font-size:17px;line-height:1;color:#ef8fa5;
+  transform:rotate(12deg);text-shadow:0 1px 5px rgba(255,240,242,.9);pointer-events:none;
+}
+html.priya .mbub .mtx::before{
+  content:"♥";position:absolute;left:-9px;bottom:-11px;font-size:11px;line-height:1;color:#f2a7b8;
+  transform:rotate(-14deg);opacity:.85;pointer-events:none;
+}
+html.priya .mchip{border-radius:17px;box-shadow:0 10px 22px rgba(185,120,130,.24),0 0 14px rgba(255,205,215,.5),inset 0 1px 0 #fff}
+html.priya .mchip button{background:#e59dab;color:#fff8f6}
+html.priya .mchip button+button{color:#b77783;box-shadow:inset 0 0 0 1px rgba(214,150,160,.45)}
+html.priya .mname{border-radius:19px;box-shadow:0 14px 30px rgba(185,120,130,.27),inset 0 1px 0 #fff}
+html.priya .mname__input{background:#fff8f7;border-color:rgba(214,150,160,.5);color:#8f4355}
 html.priya .mname__input::placeholder{color:#c9a0a8}
 html.priya .mname__privacy{color:#c08d97}
-html.priya .mname__save{background:#e19aa8;color:#fff}
+html.priya .mname__save{background:#e59dab;color:#fff}
 html.priya .mname__later{color:#b77783}
+html.priya .mname-doodle{filter:drop-shadow(0 1px 2px rgba(255,246,242,.9))}
+html.priya .mname-doodle__text{color:rgba(201,111,130,.96);-webkit-text-stroke:.22px rgba(255,240,242,.5);text-shadow:0 0 1px rgba(255,240,242,.8),0 0 8px rgba(255,205,215,.55),1px 2px 2px rgba(190,120,130,.35)}
+html.priya .mname-doodle__heart{color:rgba(239,143,165,.95);filter:drop-shadow(0 0 4px rgba(255,190,205,.7))}
 html.priya .mring{border-color:#e39aa8;box-shadow:0 0 14px rgba(255,170,190,.65)}
-html.priya .mn{color:#d98a9c;text-shadow:0 1px 6px rgba(255,240,240,.7)}
-html.priya .mn.mh{color:#e88a9d}
+html.priya .mn{color:#d98a9c;text-shadow:0 1px 6px rgba(255,240,240,.75)}
+html.priya .mn.mh{color:#ef8fa5}
 html.priya .mstm{background:radial-gradient(circle at 38% 34%,rgba(255,255,255,.95),rgba(255,214,224,.6) 60%,rgba(255,214,224,0))}
 html.priya .mrage{background:radial-gradient(ellipse at 50% 56%,rgba(0,0,0,0) 56%,rgba(255,150,175,.22) 82%,rgba(245,120,150,.32) 100%)}
-/* flat SVG fallback when WebGL2 is unavailable: warm the fur to pink */
-html.priya .stm:not(.p3d) svg{filter:hue-rotate(295deg) saturate(1.2) brightness(1.32)}
-html.priya .engrave.torch-lit{filter:drop-shadow(0 0 1.5px rgba(255,252,240,1)) drop-shadow(0 0 5px rgba(255,214,140,.95)) drop-shadow(0 0 13px rgba(255,186,96,.85)) drop-shadow(0 0 28px rgba(255,160,70,.6))}
+html.priya .mconf{border-radius:90% 3px 90% 3px}
+html.priya .mstar{background:#f2a7b8!important}
+html.priya .mz{color:#d98a9c;text-shadow:0 1px 5px rgba(255,240,240,.8)}
+/* flat SVG fallback when WebGL2 is unavailable: pink coat, no antenna, a heart instead */
+html.priya .stm:not(.p3d) svg{filter:hue-rotate(302deg) saturate(.5) brightness(2.7) contrast(.82)}
+html.priya .stm:not(.p3d) .an,html.priya .stm:not(.p3d) .bu,html.priya .stm:not(.p3d) .bhalo{display:none}
+html.priya .stm:not(.p3d)::after{content:"♥";position:absolute;top:-10px;right:4px;font-size:18px;line-height:1;color:#ef8fa5;pointer-events:none}
 
-/* the reveal moment: a soft blush bloom from the middle, a quick swell on the deck, then everything settles */
+/* the reveal: a blush bloom, petals drifting down, the deck brightening as it turns pink */
 .priya-bloom{position:fixed;inset:0;z-index:60;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(circle at 50% 45%,rgba(255,240,240,1) 0%,rgba(255,205,217,.85) 26%,rgba(255,180,200,.45) 48%,rgba(255,170,190,0) 72%);
-  animation:priyaBloom 2s ease-out forwards}
+  background:radial-gradient(circle at 50% 45%,rgba(255,242,242,1) 0%,rgba(255,207,219,.88) 26%,rgba(255,182,202,.46) 48%,rgba(255,170,190,0) 72%);
+  animation:priyaBloom 2.2s ease-out forwards}
 @keyframes priyaBloom{0%{opacity:0;transform:scale(.5)}16%{opacity:1}100%{opacity:0;transform:scale(2.3)}}
-html.priya-revealing .deck-fit{animation:priyaDeck 1.7s var(--ease)}
-@keyframes priyaDeck{0%{filter:brightness(1.22) saturate(.85)}45%{filter:brightness(1.1) saturate(1.08)}100%{filter:none}}
-html.priya-revealing .scene__bg.priya-bg{animation:priyaScene 1.7s var(--ease)}
-@keyframes priyaScene{0%{filter:brightness(1.25) saturate(.85) blur(2px)}100%{filter:none}}
+.priya-petal{
+  position:fixed;top:-34px;left:var(--x);z-index:61;pointer-events:none;opacity:0;
+  width:var(--s);height:calc(var(--s) * 1.28);border-radius:92% 4px 92% 4px;
+  background:radial-gradient(circle at 32% 28%,#fff0f2,#f7c3cd 58%,#efaebd);
+  box-shadow:0 2px 7px rgba(205,130,145,.28);
+  animation:priyaPetal var(--d) ease-in var(--dl) forwards;
+}
+@keyframes priyaPetal{
+  0%{opacity:0;transform:translate3d(0,-4vh,0) rotate(0deg)}
+  10%{opacity:.95}
+  55%{transform:translate3d(calc(var(--dx) * .55),52vh,0) rotate(calc(var(--r) * .55))}
+  100%{opacity:.12;transform:translate3d(var(--dx),108vh,0) rotate(var(--r))}
+}
+html.priya-revealing .deck-fit{animation:priyaDeck 1.8s var(--ease)}
+@keyframes priyaDeck{0%{filter:brightness(1.24) saturate(.82)}45%{filter:brightness(1.1) saturate(1.1)}100%{filter:none}}
+html.priya-revealing .scene__bg.priya-bg{animation:priyaScene 1.8s var(--ease)}
+@keyframes priyaScene{0%{filter:brightness(1.26) saturate(.85) blur(2px)}100%{filter:none}}
 @media (prefers-reduced-motion:reduce){
-  .priya-bloom{display:none}
+  .priya-bloom,.priya-petal{display:none}
   html.priya-revealing .deck-fit,html.priya-revealing .scene__bg.priya-bg{animation:none}
+}
+
+/* landscape: the deck and caption go side by side again, pink or not */
+@media (max-height:560px) and (orientation:landscape){
+  html.priya .scene::before{display:none}
+  html.priya .deck-fit{left:auto;top:auto;width:var(--dw)}
+  html.priya .now,html.priya .seek,html.priya .dots,html.priya .foot{top:auto;left:auto;width:100%}
+  html.priya .hint{display:none}
 }
 
 /* a small, quiet way back out of the Priya theme (shown only while it is on) */
 .theme-reset{
-  pointer-events:auto;margin:calc(6 * var(--u)) 0 0;padding:4px 8px;border:0;background:none;cursor:pointer;
-  font:italic 400 max(11px,calc(15 * var(--u)))/1 var(--serif);letter-spacing:.08em;color:#c08d97;
-  text-decoration:underline dotted;text-underline-offset:3px;opacity:.75;transition:color .25s ease,opacity .25s ease;
+  pointer-events:auto;margin:calc(2 * var(--u)) 0 0;padding:4px 8px;border:0;background:none;cursor:pointer;
+  font:italic 400 max(10.5px,calc(13.5 * var(--u)))/1 var(--serif);letter-spacing:.08em;color:#c08d97;
+  text-decoration:underline dotted;text-underline-offset:3px;opacity:.55;transition:color .25s ease,opacity .25s ease;
 }
 .theme-reset[hidden]{display:none}
 .theme-reset:hover,.theme-reset:focus-visible{color:#a95b6a;opacity:1}

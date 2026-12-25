@@ -278,16 +278,21 @@ const DRAW = {
       s('cyl', chain(F, Mt(0, 13.2, 0), Ms(6.4, .9, 6.4)), BRASS, BR); s('ball', chain(F, Mt(0, 14.3, 0), Ms(1.7)), RED, { gloss: .9, tight: 40 });
     }
   },
-  phonesP(c, layer) {       // Priya's pink headphones: worn round the ears, rose-gold rings
+  phonesP(c, layer) {       // Priya's pink headphones: over the lop ears, rose-gold rings, a little bow on the band
     const s = sh(c), B = chain(c.B, Ms(c.k));
-    if (layer === 'back') { s('hpBand', B, [.95, .62, .70], { gloss: .5, tight: 26, mat: 3, scale: 1.2, amt: .18 }); return; }
+    if (layer === 'back') { s('hpBand', chain(B, Mt(0, 5, 0)), [.95, .62, .70], { gloss: .5, tight: 26, mat: 3, scale: 1.2, amt: .18 }); return; }
     for (const sd of [-1, 1]) {
-      const F = chain(frame(xf(B, [sd * 45.5, 9, 7]), norm(xd(B, [sd * Math.cos(.5), 0, Math.sin(.5)]))), Ms(c.k));
+      const F = chain(frame(xf(B, [sd * 44.5, 14, 7]), norm(xd(B, [sd * Math.cos(.5), 0, Math.sin(.5)]))), Ms(c.k));
       s('hpPad', F, [1.0, .86, .86], LEA); s('hpCup', F, [.95, .55, .66], { gloss: .55, tight: 30, mat: 3, scale: 1.2, amt: .14 });
       s('hpRing', chain(F, Mt(0, 12.6, 0)), [.95, .72, .66], { gloss: .95, tight: 46, metal: .85 });
       s('cyl', chain(F, Mt(0, 13.2, 0), Ms(6.4, .9, 6.4)), [.98, .80, .70], { gloss: .95, tight: 46, metal: .85 });
       s('ball', chain(F, Mt(0, 14.3, 0), Ms(1.7)), [1.0, .80, .88], { gloss: .9, tight: 40 });
     }
+    // the bow, perched on the band above her right ear
+    const bow = [.93, .48, .60], bowSf = { gloss: .62, tight: 30, mat: 3, scale: 1.2, amt: .16 };
+    s('ball', chain(B, Mt(24, 51.5, 20), Mz(.28), Ms(10.5, 6.8, 4)), bow, bowSf);
+    s('ball', chain(B, Mt(42, 56.5, 20), Mz(.28), Ms(10.5, 6.8, 4)), bow, bowSf);
+    s('ball', chain(B, Mt(33, 54, 21.5), Ms(4.6, 4.6, 4)), [.88, .40, .53], bowSf);
   },
   shades(c, layer) {
     if (layer !== 'front') return;
