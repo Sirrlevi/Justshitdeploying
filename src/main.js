@@ -7,7 +7,7 @@ import {
 } from './geom.js';
 import { DeckAudio } from './audio.js';
 import { initMascot } from './mascot.js';
-import { buildArm, buildDecor, buildLever, buildTicks, LEVER, LEVER_SIL } from './parts.js';
+import { buildArm, buildArmPriya, buildDecor, buildLever, buildLeverPriya, buildTicks, LEVER, LEVER_SIL, LEVER_SIL_PRIYA } from './parts.js';
 
 const $ = (s) => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -30,6 +30,9 @@ const CONTACT = 0.14;               // stylus touches the record below this heig
 const OMEGA_MAX = 30;               // rad/s a flick can reach
 const SW_OFF = -50, SW_ON = 50;     // switch positions, degrees
 const REST_TOLERANCE = 4.5 / DEG;
+const SHADOW_DARK = { x: 7, y: 10, lx: 20, ly: 28, blur: 2.2, blurLift: 6, op: 0.55, opLift: 0.15 };
+const LEVER_PRIYA = { dx: -1.1, dy: -1.2, da: -2.2 };     // the prototype's lever sits a touch up and left, and leans a little further
+const SHADOW_PRIYA = { x: 46, y: 44, lx: 12, ly: 14, blur: 6.5, blurLift: 4, op: 0.27, opLift: 0.08 };    // the prototype's long, soft, warm shadow
 
 /* ───────── state ───────── */
 const S = {
@@ -47,18 +50,26 @@ const A = S.arm;
 const audio = new DeckAudio([], onAudio);
 
 /* ───────── build artwork ───────── */
-const art = buildArm();
-el.armDefs.innerHTML = art.defs;
-el.arm.innerHTML = art.body;
-el.armShadow.innerHTML = art.sil;
+let paintedSpin = NaN, paintedTheta = NaN, paintedLift = NaN, paintedLever = NaN;
+let armBlur = null, priyaArt = false;
+function mountArt(priya) {            // the same deck in two finishes; swapped without a reload when the blush theme turns on or off
+  priyaArt = !!priya;
+  const art = priyaArt ? buildArmPriya() : buildArm();
+  el.armDefs.innerHTML = art.defs;
+  el.arm.innerHTML = art.body;
+  el.armShadow.innerHTML = art.sil;
+  el.leverBody.innerHTML = priyaArt ? buildLeverPriya() : buildLever();
+  el.leverShadow.innerHTML = priyaArt ? LEVER_SIL_PRIYA : LEVER_SIL;
+  armBlur = $('#armBlur');
+  paintedTheta = paintedLift = paintedLever = NaN;
+}
 const decor = buildDecor();
 el.decorStatic.innerHTML = decor.stat;
 el.restStand.innerHTML = decor.stand;
-el.leverBody.innerHTML = buildLever();
-el.leverShadow.innerHTML = LEVER_SIL;
 $('#volTicks').innerHTML = buildTicks();
-const armBlur = $('#armBlur');
 el.powerRotor = el.power.querySelector('.power__rotor');
+mountArt(document.documentElement.classList.contains('priya'));
+document.addEventListener('static:theme', (e) => mountArt(!!(e.detail && e.detail.priya)));
 
 /* ───────── record geometry ───────── */
 const thetaForRec = (index, pos) => thetaForD(dForF(clamp((S.cum[index] + pos) / S.total, 0, 1)));
@@ -431,7 +442,6 @@ function updateHint() {
 
 /* ───────── frame loop ───────── */
 let last = performance.now();
-let paintedSpin = NaN, paintedTheta = NaN, paintedLift = NaN, paintedLever = NaN;
 const lamp = { tx: 0, ty: 0, x: 0, y: 0 };
 const root = document.documentElement;
 if (matchMedia('(pointer: fine)').matches) {
@@ -539,9 +549,10 @@ function paint(still) {
     paintedTheta = deg; paintedLift = A.lift;
     const s = 1 + 0.03 * A.lift;
     el.arm.setAttribute('transform', `translate(${P.x} ${P.y}) rotate(${deg.toFixed(3)}) scale(${s.toFixed(4)})`);
-    el.armShadow.setAttribute('transform', `translate(${(P.x + 7 + 20 * A.lift).toFixed(2)} ${(P.y + 10 + 28 * A.lift).toFixed(2)}) rotate(${deg.toFixed(3)}) scale(${s.toFixed(4)})`);
-    armBlur.setAttribute('stdDeviation', (2.2 + 6 * A.lift).toFixed(2));
-    el.armShadow.setAttribute('opacity', (0.55 - 0.15 * A.lift).toFixed(2));
+    const sh = priyaArt ? SHADOW_PRIYA : SHADOW_DARK;
+    el.armShadow.setAttribute('transform', `translate(${(P.x + sh.x + sh.lx * A.lift).toFixed(2)} ${(P.y + sh.y + sh.ly * A.lift).toFixed(2)}) rotate(${deg.toFixed(3)}) scale(${s.toFixed(4)})`);
+    armBlur.setAttribute('stdDeviation', (sh.blur + sh.blurLift * A.lift).toFixed(2));
+    el.armShadow.setAttribute('opacity', (sh.op - sh.opLift * A.lift).toFixed(2));
   }
 
   const swDeg = S.sw.angle;
@@ -551,8 +562,9 @@ function paint(still) {
   if (!(Math.abs(la - paintedLever) <= 0.01)) {
     paintedLever = la;
     const lift = (LEVER.down - la) / (LEVER.down - LEVER.up);
-    el.leverBody.setAttribute('transform', `translate(${LEVER.x} ${LEVER.y}) rotate(${la.toFixed(2)})`);
-    el.leverShadow.setAttribute('transform', `translate(${(LEVER.x + 4 + 5 * lift).toFixed(2)} ${(LEVER.y + 6 + 7 * lift).toFixed(2)}) rotate(${la.toFixed(2)})`);
+    const lx = LEVER.x + (priyaArt ? LEVER_PRIYA.dx : 0), ly = LEVER.y + (priyaArt ? LEVER_PRIYA.dy : 0), lr = la + (priyaArt ? LEVER_PRIYA.da : 0);
+    el.leverBody.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) rotate(${lr.toFixed(2)})`);
+    el.leverShadow.setAttribute('transform', `translate(${(lx + (priyaArt ? 4 : 4) + 5 * lift).toFixed(2)} ${(ly + (priyaArt ? 5 : 6) + 7 * lift).toFixed(2)}) rotate(${lr.toFixed(2)})`);
     const a = la / DEG;
     el.leverHit.setAttribute('d', `M${LEVER.x} ${LEVER.y}L${(LEVER.x + 84 * Math.cos(a)).toFixed(1)} ${(LEVER.y + 84 * Math.sin(a)).toFixed(1)}`);
     el.lever.setAttribute('aria-pressed', String(A.cueRaised));

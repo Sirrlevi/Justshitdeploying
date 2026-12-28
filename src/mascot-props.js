@@ -99,6 +99,8 @@ const outlineOf = (sdf, n = 64, rmax = 80) => Array.from({ length: n }, (_, i) =
 
 /* the guitar's body: two soft lobes joined at a waist */
 const GUITAR_OUT = outlineOf((x, y) => smin(ell(x, y + 10, 23, 18), ell(x, y - 16, 16.5, 14), 13), 64, 60);
+/* a small puffy heart (the valentine curve, star-shaped round its middle): the bunny's antenna tip and the decal on her headphone */
+const HEART = outlineOf((x, y) => (x * x + y * y - 1) ** 3 - x * x * y ** 3, 72, 2).map(([x, y]) => [x * 6.4, y * 6.4]);
 
 export function buildPropMeshes(mk) {
   const M = {}, def = (k, m) => { M[k] = mk(m); };
@@ -159,6 +161,7 @@ export function buildPropMeshes(mk) {
   def('capDome', lathe(arcPts(0, 0, 1, 0, 90, 14).map(([x, y]) => [x * 27, y * 21]), { sides: 30 }));
   def('capBrim', slab(ellipse(20, 14.5, 40).map(([x, y]) => [x, y]), 1.8, { round: .8, rings: 3, bevel: 3 }));
   def('capSeam', sweep(arcPts(0, 0, 1, 4, 88, 12).map(([x, y]) => [x * 27.4, y * 21.4, 0]), .45, { sides: 5 }));
+  def('heart', slab(HEART, 4.2, { round: 1.5, arch: .9, rings: 3, bevel: 3 }));
   return M;
 }
 
@@ -278,17 +281,6 @@ const DRAW = {
       s('cyl', chain(F, Mt(0, 13.2, 0), Ms(6.4, .9, 6.4)), BRASS, BR); s('ball', chain(F, Mt(0, 14.3, 0), Ms(1.7)), RED, { gloss: .9, tight: 40 });
     }
   },
-  phonesP(c, layer) {       // Priya's pink headphones: over the lop ears, rose-gold rings, a little bow on the band
-    const s = sh(c), B = chain(c.B, Ms(c.k));
-    if (layer === 'back') { s('hpBand', chain(B, Mt(0, 5, 0)), [.95, .62, .70], { gloss: .5, tight: 26, mat: 3, scale: 1.2, amt: .18 }); return; }
-    for (const sd of [-1, 1]) {
-      const F = chain(frame(xf(B, [sd * 44.5, 14, 7]), norm(xd(B, [sd * Math.cos(.5), 0, Math.sin(.5)]))), Ms(c.k));
-      s('hpPad', F, [1.0, .86, .86], LEA); s('hpCup', F, [.95, .55, .66], { gloss: .55, tight: 30, mat: 3, scale: 1.2, amt: .14 });
-      s('hpRing', chain(F, Mt(0, 12.6, 0)), [.95, .72, .66], { gloss: .95, tight: 46, metal: .85 });
-      s('cyl', chain(F, Mt(0, 13.2, 0), Ms(6.4, .9, 6.4)), [.98, .80, .70], { gloss: .95, tight: 46, metal: .85 });
-      s('ball', chain(F, Mt(0, 14.3, 0), Ms(1.7)), [1.0, .80, .88], { gloss: .9, tight: 40 });
-    }
-  },
   shades(c, layer) {
     if (layer !== 'front') return;
     const s = sh(c), B = chain(c.B, Ms(c.k));
@@ -307,6 +299,23 @@ const DRAW = {
     s('ball', chain(F, Mt(0, 21.3, 0), Ms(2.6)), BRASS, BR);
   },
 };
+
+/* ── the bunny's own gear: pink headphones that she always wears (band behind the coat, cups in front of it, a heart on the right one) ── */
+const PINK = [.99, .62, .73], PINK_L = [1, .84, .88], PINK_PAD = [.99, .78, .83], PINK_D = [.92, .47, .60], GLOSSY = { gloss: .85, tight: 44 }, SATIN = { gloss: .55, tight: 26 };
+export function drawBunnyGear(layer, c) {
+  const s = sh(c), B = c.B;
+  if (layer === 'back') { s('hpBand', B, PINK, GLOSSY); return; }
+  for (const sd of [-1, 1]) {
+    const F = frame(xf(B, [sd * 45.5, 9, 7]), norm(xd(B, [sd * Math.cos(.5), 0, Math.sin(.5)])));
+    s('hpPad', F, PINK_PAD, SATIN); s('hpCup', F, PINK, GLOSSY); s('hpRing', chain(F, Mt(0, 12.7, 0)), PINK_L, GLOSSY);
+    if (sd > 0) s('heart', chain(F, sd > 0 ? basis([0, 0, -1], [-1, 0, 0], [0, 1, 0], [0, 13.2, 0]) : IDENTITY, Ms(.78)), PINK_L, GLOSSY);
+  }
+}
+/* the heart on its thin stem, above the band (the stem itself is a tube that mascot-fur.js bends; this is the heart) */
+export function drawBunnyHeart(c, at, size, up) {
+  const s = sh(c); s('heart', chain(Mt(...at), Mz(up || 0), Ms(size)), PINK_D, GLOSSY);
+}
+const IDENTITY = Mt(0, 0, 0);
 
 export const hasProp = (kind) => !!DRAW[kind];
 export const holds = (kind) => ({ guitar: 'LR', dandiya: 'LR', drumsticks: 'LR', maracas: 'LR', dumbbells: 'LR', rose: 'R', trophy: 'R', mug: 'R', bottle: 'R' })[kind] || '';      // which paws close round it

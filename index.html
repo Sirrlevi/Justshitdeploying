@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#121110">
   <meta name="color-scheme" content="dark">
-  <script>try{if((localStorage.getItem('static.visitor-name.v1')||'').trim().toLowerCase()==='priya'||localStorage.getItem('static.priya.v1')==='1')document.documentElement.classList.add('priya')}catch(e){}</script>
   <meta name="description" content="neeraj. i write code & collect music. a tiny turntable with a very alive little bot.">
   <meta name="author" content="Neeraj">
   <link rel="canonical" href="https://mentallyfuckedup.in/">
@@ -32,13 +31,25 @@
   <link rel="preload" href="/assets/scene.webp" as="image">
   <link rel="preload" href="/assets/deck.jpg" as="image">
   <link rel="stylesheet" href="/src/styles.css">
-  <link rel="stylesheet" href="/src/priya-art.css">
+  <link rel="stylesheet" href="/src/priya.css">
+  <script>
+    /* Priya's pink world is chosen before first paint, from the remembered name (or ?theme=priya for a one-off preview). */
+    (function () {
+      try {
+        var q = location.search, name = '';
+        try { name = (localStorage.getItem('static.visitor-name.v1') || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) { /* storage blocked */ }
+        var hit = /^pri+y+a+h?$/.test(name) || name === '\u092a\u094d\u0930\u093f\u092f\u093e';
+        if (/[?&]theme=priya\b/.test(q)) { hit = true; window.__priyaPreview = true; }
+        if (/[?&]theme=off\b/.test(q)) hit = false;
+        if (hit) document.documentElement.classList.add('priya');
+      } catch (e) { /* the dark theme is the safe default */ }
+    })();
+  </script>
 </head>
 <body>
   <main class="stage">
    <div class="scene" id="scene">
     <img class="scene__bg" src="/assets/scene.webp" alt="" draggable="false" width="941" height="1672">
-    <img class="scene__bg priya-bg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" draggable="false" width="941" height="1672" fetchpriority="low">
     <h1 class="sr-only">mentallyfuckedup.in — music / notes</h1>
 
     <div class="deck-fit" id="deckFit">
@@ -165,7 +176,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.4" y="3.4" width="17.2" height="17.2" rx="5"/><circle cx="12" cy="12" r="3.9"/><circle class="fill" cx="17.2" cy="6.8" r=".55"/></svg>
           </a>
           <a href="spotify:user:31pzqjv3mp74qojr6jvwkcgn4lvy" aria-label="Spotify" title="Spotify">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.8"/><path d="M7 9.4c3.3-1 7.2-.7 10.3 1.1"/><path d="M7.6 12.5c2.9-.8 6-.5 8.6 1"/><path d="M8.3 15.5c2.3-.6 4.7-.4 6.8.8"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="disc" cx="12" cy="12" r="8.8"/><path d="M7 9.4c3.3-1 7.2-.7 10.3 1.1"/><path d="M7.6 12.5c2.9-.8 6-.5 8.6 1"/><path d="M8.3 15.5c2.3-.6 4.7-.4 6.8.8"/></svg>
           </a>
           <a href="https://t.me/Ifeartime?text=yo" aria-label="Telegram @Ifeartime" title="Telegram">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.4 4.6 3.5 11.1c-.6.2-.6 1.1 0 1.3l4.3 1.4 1.7 5c.2.6.9.7 1.3.3l2.3-2.2 4.3 3.1c.5.4 1.2.1 1.3-.5L21.7 5.6c.1-.7-.6-1.2-1.3-1Z"/><path d="m7.9 13.8 9.4-6.5-7.2 8.2"/></svg>
@@ -174,7 +185,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.4"/><path d="m3.9 7.6 8.1 6 8.1-6"/></svg>
           </a>
         </nav>
-        <button class="theme-reset" id="priyaReset" type="button" hidden>reset theme</button>
       </div>
     </footer>
    </div>
