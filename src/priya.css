@@ -1,0 +1,185 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════
+   Priya's world. Everything below is scoped to html.priya, so nobody else ever sees (or even downloads) any of it.
+   The scene is the 756 x 1174 prototype laid out in "q" units (1q = one pixel of that picture, = --sw / 756):
+   the static deck (body, rim, base disc, housing, knobs, blossoms, lace, polaroids) is the painted plate, and everything
+   that moves or says something (record, tonearm, cue lever, knob marks, lamp, engraving, type, icons) is live on top of it.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════ */
+
+html.priya {
+  --blush: #ecd3c8;
+  --rose-ink: #8d5258;      /* title, active labels */
+  --rose-ink-2: #a06c6e;    /* artist */
+  --rose-ink-3: #a57a76;    /* times, labels */
+  --rose-line: #cfa5a4;     /* hairline rings */
+  background: var(--blush);
+  color-scheme: light;
+}
+html.priya body {
+  background: linear-gradient(180deg, #f1ddd4 0%, #ecd3c8 46%, #ebcdc5 100%);
+  color: var(--rose-ink);
+}
+html.priya ::selection { background: rgba(236, 160, 176, .38); }
+html.priya :focus-visible { outline-color: rgba(214, 120, 140, .8); }
+
+/* ───────── the page ───────── */
+html.priya .stage {
+  --sw: min(100vw, calc(100svh * 756 / 1174));
+  --u: calc(var(--sw) / 941);
+  --q: calc(var(--sw) / 756);
+  --fy: clamp(0px, calc((100svh - var(--sw) * 1174 / 756) * 10), calc(var(--sw) * .1));
+  display: grid; place-items: center; gap: 0; padding: 0;
+}
+html.priya .scene { display: block; position: relative; aspect-ratio: 756 / 1174; }
+html.priya .scene__bg, html.priya .scene::after, html.priya .masthead { display: none; }
+html.priya .scene::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: url(/assets/priya-bg.webp) 0 0 / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fx), #000 calc(100% - var(--fx)), transparent),
+                      linear-gradient(to bottom, transparent, #000 var(--fy), #000 calc(100% - var(--fy)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fx), #000 calc(100% - var(--fx)), transparent),
+              linear-gradient(to bottom, transparent, #000 var(--fy), #000 calc(100% - var(--fy)), transparent);
+  mask-composite: intersect;
+  opacity: 0; transition: opacity 1.2s var(--ease);
+}
+html.priya .is-ready .scene::before { opacity: 1; }
+
+/* ───────── the deck: painted plate underneath, live parts on top ───────── */
+html.priya .deck-fit { left: calc(106 * var(--q)); top: calc(263 * var(--q)); width: calc(542 * var(--q)); position: absolute; }
+html.priya .plinth, html.priya .well, html.priya .plate, html.priya .housing, html.priya .decor, html.priya .light,
+html.priya .strobe, html.priya .grooves, html.priya .label, html.priya .spindle i, html.priya .knob__ticks { display: none; }
+html.priya .plate, html.priya .housing, html.priya .knob, html.priya .power, html.priya .dial, html.priya .lamp__bezel,
+html.priya .spindle, html.priya .decor, html.priya .top-svg, html.priya .arm-svg { filter: none; }
+
+/* record: the prototype's vinyl, turned about its own axis (319.2, 477.0 in the picture); the highlight stays put */
+html.priya .platter {
+  left: calc(23.6 * var(--q)); top: calc(24.5 * var(--q)); width: calc(380 * var(--q)); height: calc(380 * var(--q));
+  background: none; box-shadow: none;
+}
+html.priya .record {
+  left: calc(24 * var(--q)); top: calc(24 * var(--q)); width: calc(332 * var(--q)); height: calc(332 * var(--q));
+  background: url(/assets/priya-vinyl.webp) 0 0 / 100% 100% no-repeat; box-shadow: none;
+}
+html.priya .gap {
+  left: calc(50% - var(--r) * var(--k)); top: calc(50% - var(--r) * var(--k));
+  border: calc(.8 * var(--q)) solid rgba(190, 112, 122, .12);
+  box-shadow: 0 0 0 calc(.6 * var(--q)) rgba(255, 238, 234, .12);
+}
+html.priya .sheen { display: none; }
+html.priya .spindle {
+  left: calc(207.7 * var(--q)); top: calc(208.7 * var(--q)); width: calc(11.6 * var(--q)); height: calc(11.6 * var(--q));
+  background: radial-gradient(circle at 36% 30%, #fff3e4 0, #e3b79b 48%, #a47058 100%);
+  box-shadow: 0 0 0 calc(.8 * var(--q)) rgba(128, 84, 66, .55), calc(1 * var(--q)) calc(2 * var(--q)) calc(3 * var(--q)) rgba(112, 60, 46, .32);
+}
+html.priya .platter-hit { left: calc(23.6 * var(--q)); top: calc(24.5 * var(--q)); width: calc(380 * var(--q)); height: calc(380 * var(--q)); }
+
+/* tonearm: the housing cylinder (painted) sits on top of the arm's root, so the arm disappears beneath it */
+html.priya .arm-svg {
+  -webkit-mask-image: radial-gradient(circle at calc(960.7 * var(--k)) calc(187.8 * var(--k)), transparent calc(48.4 * var(--k)), #000 calc(50.6 * var(--k)));
+  mask-image: radial-gradient(circle at calc(960.7 * var(--k)) calc(187.8 * var(--k)), transparent calc(48.4 * var(--k)), #000 calc(50.6 * var(--k)));
+}
+html.priya #armShadow, html.priya #leverShadow { fill: #6f2a1a; stroke: #6f2a1a; }
+html.priya #leverShadow { opacity: .26; }
+html.priya #gLever stop:nth-child(1) { stop-color: #a47556; } html.priya #gLever stop:nth-child(2) { stop-color: #d3a583; }
+html.priya #gLever stop:nth-child(3) { stop-color: #fbe6cc; } html.priya #gLever stop:nth-child(4) { stop-color: #d9ae8c; }
+html.priya #gLever stop:nth-child(5) { stop-color: #a47556; }
+html.priya #gScrew stop:nth-child(1) { stop-color: #fff0dc; } html.priya #gScrew stop:nth-child(2) { stop-color: #e2b998; }
+html.priya #gScrew stop:nth-child(3) { stop-color: #b58564; } html.priya #gScrew stop:nth-child(n+4) { stop-color: #94664c; }
+html.priya #restStand, html.priya #decorStatic { display: none; }
+
+/* controls: the painted knobs stay as they are; the live parts are only the hairline marks and the lamp */
+html.priya .dial, html.priya .knob, html.priya .power { background: none; box-shadow: none; }
+html.priya .dial::after, html.priya .knob::after, html.priya .power::after { display: none; }
+html.priya .trim { left: calc(487.5 * var(--q)); top: calc(79.5 * var(--q)); width: calc(31 * var(--q)); height: calc(31 * var(--q)); }
+html.priya .dial__well, html.priya .dial__knurl, html.priya .dial__cap, html.priya .power__plate, html.priya .power__skirt,
+html.priya .power__cap, html.priya .knob__knurl, html.priya .knob__cap { display: none; }
+html.priya .dial__rotor, html.priya .knob__rotor, html.priya .power__rotor { left: 0; top: 0; width: 100%; height: 100%; box-shadow: none; }
+html.priya .dial__mark { left: calc(50% - .7 * var(--q)); top: calc(3 * var(--q)); width: calc(1.4 * var(--q)); height: calc(8 * var(--q)); border-radius: calc(.7 * var(--q));
+  background: #a2735a; box-shadow: calc(.5 * var(--q)) calc(.6 * var(--q)) 0 rgba(255, 236, 214, .55); }
+html.priya .power { left: calc(402 * var(--q)); top: calc(354 * var(--q)); width: calc(48 * var(--q)); height: calc(48 * var(--q)); }
+html.priya .power__mark { left: calc(50% - .8 * var(--q)); top: calc(5 * var(--q)); width: calc(1.6 * var(--q)); height: calc(13 * var(--q)); border-radius: calc(.8 * var(--q));
+  background: linear-gradient(180deg, #a2735a, #b98466); box-shadow: calc(.6 * var(--q)) calc(.7 * var(--q)) 0 rgba(255, 238, 218, .6); }
+html.priya .knob { left: calc(462 * var(--q)); top: calc(341 * var(--q)); width: calc(56 * var(--q)); height: calc(56 * var(--q)); }
+html.priya .knob__rotor { transform: rotate(calc(var(--rot, 0deg) - 31.2deg)); }
+html.priya .knob__mark { left: calc(50% - .6 * var(--q)); top: calc(13.4 * var(--q)); width: calc(1.2 * var(--q)); height: calc(14.4 * var(--q)); border-radius: calc(.6 * var(--q));
+  background: linear-gradient(180deg, #84543f, #9a6850); opacity: .9; box-shadow: calc(.4 * var(--q)) calc(.5 * var(--q)) 0 rgba(255, 232, 208, .3); }
+/* the prototype's power knob and trim dial carry no pointer, so theirs only shows once they are moved off rest */
+html.priya .power__mark, html.priya .dial__mark { transition: opacity .35s ease; }
+html.priya .power[aria-checked="false"] .power__mark { opacity: 0; }
+html.priya .dial.trim[aria-valuenow="0"] .dial__mark { opacity: 0; }
+html.priya .lamp { left: calc(414 * var(--q)); top: calc(318 * var(--q)); width: calc(24 * var(--q)); height: calc(24 * var(--q)); }
+html.priya .lamp__bezel, html.priya .lamp__shine { display: none; }
+html.priya .lamp__lens {
+  left: calc(50% - 6.5 * var(--q)); top: calc(50% - 6.5 * var(--q)); width: calc(13 * var(--q)); height: calc(13 * var(--q));
+  background: radial-gradient(circle, rgba(255, 238, 220, calc(var(--glow, 0) * .95)) 0, rgba(255, 176, 156, calc(var(--glow, 0) * .7)) 52%, rgba(255, 150, 150, 0) 74%);
+  box-shadow: none;
+}
+html.priya .lamp__glow {
+  left: calc(50% - 44 * var(--q)); top: calc(50% - 44 * var(--q)); width: calc(88 * var(--q)); height: calc(88 * var(--q));
+  background: radial-gradient(circle, rgba(255, 178, 160, .5), rgba(255, 160, 150, .16) 40%, transparent 68%);
+}
+
+/* the engraved name under the platter */
+html.priya .engrave {
+  left: calc(28.6 * var(--q)); top: calc(378 * var(--q)); padding: calc(6 * var(--q)) calc(4 * var(--q));
+  font-family: "Lora", serif; font-weight: 500; font-size: calc(18.4 * var(--q)); letter-spacing: 0;
+  background: linear-gradient(180deg, #a67b5b 0%, #9a7153 55%, #8e684b 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 calc(.6 * var(--q)) 0 rgba(255, 240, 224, .45));
+}
+html.priya .engrave.torch-lit { background: linear-gradient(180deg, #fff6e6 0%, #ffd9bc 50%, #f2a994 100%); -webkit-background-clip: text; background-clip: text; }
+
+/* ───────── type and controls under the deck ───────── */
+html.priya .caption { position: absolute; inset: 0; width: auto; display: block; }
+html.priya .caption > * { position: absolute; transform: none; }
+html.priya .hint { display: block; }
+
+html.priya .now {
+  left: calc(177 * var(--q)); top: calc(742 * var(--q)); width: calc(401 * var(--q)); height: calc(112 * var(--q));
+  align-items: flex-start; justify-content: space-between;
+}
+html.priya .skip { width: calc(54 * var(--q)); height: calc(54 * var(--q)); margin-top: calc(29.75 * var(--q)); color: #9f6f6d; }
+html.priya .skip svg { width: calc(39 * var(--q)); height: calc(39 * var(--q)); stroke-width: 1.05; }
+html.priya .skip:hover { color: #7e4e4d; background: rgba(214, 140, 150, .12); }
+html.priya .skip:active { background: rgba(214, 140, 150, .2); }
+html.priya .meta { display: block; padding-top: calc(15.4 * var(--q)); text-align: center; }
+html.priya .title {
+  display: block; font-size: calc(45 * var(--q)); line-height: 1.12; letter-spacing: 0; color: var(--rose-ink); text-shadow: none; font-style: normal; font-weight: 400; position: relative; left: calc(.5 * var(--q));
+}
+html.priya .artist { display: block; position: relative; left: calc(1 * var(--q)); margin-top: calc(2.5 * var(--q)); font-size: calc(23 * var(--q)); line-height: 1.3; letter-spacing: .03em; color: var(--rose-ink-2); }
+
+html.priya .seek { left: calc(212 * var(--q)); top: calc(858 * var(--q)); width: calc(333 * var(--q)); height: calc(56 * var(--q)); }
+html.priya .seek__bar { top: calc(13.6 * var(--q)); height: calc(3.3 * var(--q)); border-radius: calc(1.65 * var(--q)); background: #e0bcb6; }
+html.priya .seek__fill { background: #d9969e; border-radius: calc(1.65 * var(--q)); }
+html.priya .seek__knob {
+  width: calc(18 * var(--q)); height: calc(18 * var(--q)); top: 50%;
+  background: radial-gradient(circle at 42% 38%, #fffaf0 0, #fff4dc 60%, #fbe7c4 100%);
+  box-shadow: 0 0 calc(10 * var(--q)) rgba(255, 190, 130, .62), 0 0 calc(3 * var(--q)) rgba(255, 210, 160, .7), 0 calc(1 * var(--q)) calc(2 * var(--q)) rgba(150, 90, 80, .25);
+}
+html.priya #tCur { margin-left: calc(-1 * var(--q)); }
+html.priya .seek__t { top: calc(25.5 * var(--q)); font-size: calc(22.4 * var(--q)); letter-spacing: .035em; color: var(--rose-ink-3); }
+
+html.priya .dots { left: calc(170.5 * var(--q)); width: calc(414 * var(--q)); top: calc(930.7 * var(--q)); transform: none; }
+html.priya .dot { gap: calc(13.6 * var(--q)); padding: 0; font-size: calc(17.6 * var(--q)); letter-spacing: .03em; color: var(--rose-ink-3); filter: none; }
+html.priya .dot i { flex: none; width: calc(9 * var(--q)); height: calc(9 * var(--q)); aspect-ratio: 1; background: #e2bbbc; box-shadow: none; }
+html.priya .dot:hover { color: #7e4e4d; opacity: .8; }
+html.priya .dot.is-side { opacity: .78; }
+html.priya .dot.is-on { color: #7e4e4d; opacity: 1; }
+html.priya .dot.is-on i {
+  width: calc(11 * var(--q)); height: calc(11 * var(--q)); margin: calc(-1.3 * var(--q)) 0;
+  background: radial-gradient(circle at 42% 38%, #fffaf0, #fff0d4); box-shadow: 0 0 calc(9 * var(--q)) rgba(255, 176, 120, .8), 0 0 calc(2.4 * var(--q)) rgba(255, 210, 160, .9);
+}
+
+html.priya .hint { display: none; }
+html.priya .foot { top: calc(1030.2 * var(--q)); left: 0; right: 0; gap: calc(15.4 * var(--q)); }
+html.priya .tagline { font-size: calc(24.5 * var(--q)); font-weight: 500; letter-spacing: .02em; color: #7d4c4b; }
+html.priya .links { gap: calc(29.7 * var(--q)); }
+html.priya .links a {
+  width: calc(79.6 * var(--q)); height: calc(79.6 * var(--q)); color: #ae7473; background: none;
+  box-shadow: inset 0 0 0 calc(2 * var(--q)) #d5a9a4; transition: color .3s var(--ease), box-shadow .35s var(--ease), background-color .3s var(--ease), transform .3s var(--ease);
+}
+html.priya .links svg { width: calc(42 * var(--q)); height: calc(42 * var(--q)); stroke-width: 1.5; }
+html.priya .links a:nth-child(2) { color: #c4807f; }
+html.priya .links a:nth-child(2) svg { transform: scale(1.07); }
+html.priya .links .disc { fill: currentColor; stroke: none; }
+html.priya .links a:nth-child(2) svg path { stroke: #fbe9e4; stroke-width: 1.9; }
+html.priya .links a:hover, html.priya .links a:focus-visible { color: #9c5a63; box-shadow: inset 0 0 0 calc(2 * var(--q)) #c58a92, 0 calc(4 * var(--q)) calc(14 * var(--q)) rgba(200, 120, 130, .28); }

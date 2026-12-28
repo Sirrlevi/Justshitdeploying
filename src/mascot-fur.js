@@ -5,11 +5,12 @@
    The creature: a round, deep-furred night animal with floppy ears, cheek tufts, a glow-bulb antenna,
    a plume tail and a tummy that is a tiny record with a brass button. */
 import { FUR_VS, FUR_FS, STRAND_VS, STRAND_FS, MESH_VS, SOLID_FS, EYE_FS, SPRITE_VS, SPRITE_FS } from './mascot-fur-shaders.js';
-import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds } from './mascot-props.js';
+import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds, drawBunnyGear, drawBunnyHeart } from './mascot-props.js';
 
 export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
   cream:    { base: '#e3caa0', deep: '#a9815a', tip: '#fbeac9', cream: '#fbefda', creamTip: '#fffdf6', inner: '#f0aca4', bean: '#e59a90', brow: '#6b4830', iris: '#8a5a2c', nose: '#b4685f', claw: '#f3e6c8' },
+  bunny:    { base: '#f7e0c8', deep: '#e2b79e', tip: '#fff7ec', cream: '#fff8ef', creamTip: '#fffdf8', inner: '#f7a6b5', bean: '#f4909f', brow: '#9a6652', iris: '#4a2a22', nose: '#ea7d90', claw: '#f9dcd8', bunny: true },
   midnight: { base: '#5c4639', deep: '#2b1d16', tip: '#957763', cream: '#e8d5b6', creamTip: '#fff4de', inner: '#d88d84', bean: '#d9867d', brow: '#1f120b', iris: '#c48a3a', nose: '#2a1611', claw: '#f3e6c8' },
 };
 
@@ -196,6 +197,8 @@ const FEEL = {
 };
 /* ear curves, relative to where the ear grows (right ear; x is mirrored for the left): bend point, then tip */
 const EAR = { rest: [[23, 22, 0], [40, -1, 8]], up: [[9, 28, 0], [21, 50, 4]], droop: [[25, 5, 2], [27, -34, 12]], back: [[22, 9, -14], [45, -8, -20]] };
+/* the bunny's long lop ears: they leave the top of the head, bow outwards and hang down past the cheeks */
+const EAR_LOP = { rest: [[27, 10, -6], [38, -48, 0]], up: [[21, 26, -4], [31, -20, 4]], droop: [[28, 0, -4], [33, -62, 4]], back: [[24, 8, -14], [40, -30, -14]] };
 
 export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
   const canvas = document.createElement('canvas');
@@ -303,7 +306,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     let puffT = (feel.puff || 0) + p.mon * .45 + (p.held ? .2 : 0) - (p.sleeping ? .14 : 0) - (p.petting ? .08 : 0);
     S.puff += (puffT - S.puff) * ease(8); uPuff = 1 + S.puff;
     uTint = clamp((p.mad - .3) * .45, 0, .38) + p.mon * .2;
-    mouth = [p.mouth[0], p.mouth[1], p.mouth[2], p.blush];
+    mouth = [p.mouth[0], p.mouth[1], p.mouth[2], pal.bunny ? Math.max(.62, p.blush) : p.blush];
     brow = [p.brow, p.browLift, (p.browTilt * Math.PI) / 180, p.mon];
     S.joy += ((!p.sleeping && !p.dizzy && (p.petting || p.mood === 'bliss') ? 1 : 0) - S.joy) * ease(11);          // being stroked, or lost in a slow song
     uShut = Math.max(S.joy, smooth(.6, .95, p.cover));
@@ -324,14 +327,16 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     if (!reduce && !p.sleeping && (S.twitch -= dt) < 0) { S.twitch = R(2.2, 6.5); const s = springs[Math.random() < .5 ? 'earLt' : 'earRt']; if (s) { s.v[1] += R(90, 170); s.v[0] += R(-60, 60); } }
     const ears = ['earL', 'earR'].map((key, i) => {
       const side = i ? 1 : -1, E = S.ears, up = clamp(E.up + side * E.asym * .45, 0, 1), droop = clamp(E.droop - side * E.asym * .25, 0, 1), back = E.back;
-      const rest = [23.5 * side, 36, -2];
+      const rest = pal.bunny ? [25 * side, 34, -6] : [23.5 * side, 36, -2];
+      const EA = pal.bunny ? EAR_LOP : EAR;
       const at = (j) => {
-        const v = [0, 1, 2].map((a) => EAR.rest[j][a] + up * (EAR.up[j][a] - EAR.rest[j][a]) + droop * (EAR.droop[j][a] - EAR.rest[j][a]) + back * (EAR.back[j][a] - EAR.rest[j][a]));
+        const v = [0, 1, 2].map((a) => EA.rest[j][a] + up * (EA.up[j][a] - EA.rest[j][a]) + droop * (EA.droop[j][a] - EA.rest[j][a]) + back * (EA.back[j][a] - EA.rest[j][a]));
         const bounce = j ? -p.beat * 8 + (p.walking ? Math.sin(p.phase * 2 + i) * 4 : 0) : 0;
         return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? 1 : .4)), [0, 0, 0]);
       };
       const base = xf(body, rest), bend = spring(key + 'c', at(0), dt, 300, 24, 12), tip = spring(key + 't', at(1), dt, 150, 11.5, 22);
-      tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), th: (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
+      if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (6.4 + 11.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8), th: (t) => (4 + 1.8 * Math.sin(Math.PI * t)) * cap(t, .84), fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
+      else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), th: (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
       return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
     });
 
@@ -339,10 +344,13 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     const [speed, amp, lift] = feel.tail;
     S.wag += dt * (p.playing && !p.sleeping ? Math.max(speed, 7.6) : speed);
     const wag = Math.sin(S.wag) * 13 * amp * (reduce ? .3 : 1);
-    const tailBase = xf(body, [20, -28, -26]);
+    const tailBase = xf(body, pal.bunny ? [24, -30, -24] : [20, -28, -26]);
     const tailBend = spring('tailc', add(xf(body, [68 + wag * .4, -36 + lift * 4, -28]), mul(inertia, .5)), dt, 240, 20, 14);
     const tailTip = spring('tailt', add(xf(body, [60 + wag, 9 + lift * 18 + Math.abs(wag) * .2, -16]), inertia), dt, 140, 12, 24);
-    tubeUp('tail', tailBase, tailBend, tailTip, { front, seed: 170, w: (t) => (4.5 + 10 * Math.sin(Math.PI * clamp(t * .9 + .05, 0, 1))) * cap(t, .76), fur: (t) => 4.5 + 5.5 * Math.sin(Math.PI * clamp(t, 0, 1)) });
+    if (pal.bunny) {
+      const pb = spring('tailc', add(xf(body, [36 + wag * .08, -34 + lift * 1.5, -22]), mul(inertia, .4)), dt, 240, 20, 10), pt = spring('tailt', add(xf(body, [44 + wag * .16, -36 + lift * 2, -12]), mul(inertia, .7)), dt, 140, 12, 14);
+      tubeUp('tail', tailBase, pb, pt, { front, seed: 170, w: (t) => (3 + 15.5 * Math.sin(Math.PI * clamp(t * .86 + .07, 0, 1)) ** .7) * cap(t, .8), fur: (t) => 5.6 + 3 * Math.sin(Math.PI * clamp(t, 0, 1)) });      // a round pom, not a plume
+    } else tubeUp('tail', tailBase, tailBend, tailTip, { front, seed: 170, w: (t) => (4.5 + 10 * Math.sin(Math.PI * clamp(t * .9 + .05, 0, 1))) * cap(t, .76), fur: (t) => 4.5 + 5.5 * Math.sin(Math.PI * clamp(t, 0, 1)) });
 
     /* ── props: slung or worn things get a frame on the body now; held ones use the paws once the arms are placed ── */
     const pk = p.prop && p.prop.k > .03 && hasProp(p.prop.kind) ? p.prop.kind : null, gripK = pk ? clamp(p.prop.k, 0, 1) : 0, ctr = xf(body, [0, 0, 0]);
@@ -431,21 +439,27 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     const at = (model, pos, rx, ry, rz) => chain(model, Mt(...pos), Ms(rx, ry, rz));
     const sniff = S.sniffing > 0 ? Math.sin(S.sniffing * 40) * .12 : 0;
     if (!reduce && (S.sniff -= dt) < 0) { S.sniff = R(3, 9); S.sniffing = .45; } S.sniffing = Math.max(0, S.sniffing - dt);
-    solid(U, at(body, noseAt, 4.9 * (1 + sniff), 3.3 * (1 - sniff), 3.3), rgb(pal.nose), { gloss: .9, tight: 34 });
-    solid(U, at(body, buttonAt, 5.6, 5.6, 2.7), [.85, .70, .46], { gloss: .9, tight: 26, metal: .8 });
-    solid(U, at(body, add(buttonAt, [0, 0, 2.5]), 1.3, 1.3, .8), [.22, .14, .08], { gloss: .7, tight: 50 });
+    if (pal.bunny) solid(U, at(body, [0, -1.4, noseAt[2] + .4], 3.3 * (1 + sniff), 2.4 * (1 - sniff), 2.4), rgb(pal.nose), { gloss: .9, tight: 34 });
+    else {
+      solid(U, at(body, noseAt, 4.9 * (1 + sniff), 3.3 * (1 - sniff), 3.3), rgb(pal.nose), { gloss: .9, tight: 34 });
+      solid(U, at(body, buttonAt, 5.6, 5.6, 2.7), [.85, .70, .46], { gloss: .9, tight: 26, metal: .8 });
+      solid(U, at(body, add(buttonAt, [0, 0, 2.5]), 1.3, 1.3, .8), [.22, .14, .08], { gloss: .7, tight: 50 });
+    }
 
     // antenna and its little light
     const sway = (p.antenna * Math.PI) / 180;
-    const antBase = xf(body, [0, 45, 4]), antTip = spring('bulb', add(xf(body, [Math.sin(sway) * 30, 45 + Math.cos(sway) * 33, 6]), mul(inertia, .9)), dt, 120, 7.5, 20);
-    const antMid = add(mul(add(antBase, antTip), .5), add(mul(sub(antTip, xf(body, [0, 78, 6])), -.45), [-10, 3, 0]));
-    tubeUp('antenna', antBase, antMid, antTip, { front, seed: 0, w: (t) => lerp(2.0, 1.25, t), fur: () => 0 });
-    solid(G.tube.antenna, IDENT, [.56, .43, .26], { gloss: .6, tight: 30, metal: .5 });
+    const antBase = xf(body, [0, pal.bunny ? 55 : 45, 4]), antTip = spring('bulb', add(xf(body, [Math.sin(sway) * (pal.bunny ? 20 : 30), (pal.bunny ? 55 : 45) + Math.cos(sway) * (pal.bunny ? 25 : 33), 6]), mul(inertia, .9)), dt, 120, 7.5, 20);
+    const antMid = add(mul(add(antBase, antTip), .5), add(mul(sub(antTip, xf(body, [0, 78, 6])), -.45), [pal.bunny ? -3 : -10, 3, 0]));
+    tubeUp('antenna', antBase, antMid, antTip, { front, seed: 0, w: (t) => (pal.bunny ? lerp(1.5, .9, t) : lerp(2.0, 1.25, t)), fur: () => 0 });
+    solid(G.tube.antenna, IDENT, pal.bunny ? [.96, .56, .68] : [.56, .43, .26], pal.bunny ? { gloss: .8, tight: 40 } : { gloss: .6, tight: 30, metal: .5 });
     const bulb = clamp(p.bulb, 0, 1);
-    solid(U, chain(Mt(...antTip), Ms(7, 7, 7)), [lerp(.62, 1, bulb), lerp(.48, .84, bulb), lerp(.28, .52, bulb)], { gloss: 1, tight: 60, glow: [.62 * bulb, .38 * bulb, .10 * bulb] });
-    solid(U, chain(Mt(...add(antTip, [0, -6.3, 0])), Ms(3, 1.8, 3)), [.52, .40, .24], { gloss: .6, tight: 20, metal: .6 });
+    if (pal.bunny) drawBunnyHeart({ M: G.props, solid }, add(antTip, [0, 5.4, 0]), 1.08 + .1 * bulb + p.beat * .05, Math.sin(S.t * 1.7) * .08 - (antTip[0] - antBase[0]) * .012);
+    else {
+      solid(U, chain(Mt(...antTip), Ms(7, 7, 7)), [lerp(.62, 1, bulb), lerp(.48, .84, bulb), lerp(.28, .52, bulb)], { gloss: 1, tight: 60, glow: [.62 * bulb, .38 * bulb, .10 * bulb] });
+      solid(U, chain(Mt(...add(antTip, [0, -6.3, 0])), Ms(3, 1.8, 3)), [.52, .40, .24], { gloss: .6, tight: 20, metal: .6 });
+    }
 
-    if (p.mon > .03) for (const [key, side] of [['hornL', -1], ['hornR', 1]]) {
+    if (p.mon > .03 && !pal.bunny) for (const [key, side] of [['hornL', -1], ['hornR', 1]]) {
       const b = xf(body, [side * 17, 38, 18]), m = xf(body, [side * (17 + 9 * p.mon), 38 + 16 * p.mon, 26]), e = xf(body, [side * (17 + 8 * p.mon), 38 + 30 * p.mon, 26]);
       tubeUp(key, b, m, e, { front, seed: 0, w: (t) => 6.4 * p.mon * (1 - t) + .25, fur: () => 0 });
       solid(G.tube[key], IDENT, rgb(pal.claw), { gloss: .5, tight: 30 });
@@ -488,9 +502,10 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
        with depth, so a prop overlaps the body and the paws the way a real thing would. Held props sit outside the body
        silhouette, trail a touch behind movement and bounce on the beat, so they read as carried things. */
     const drawNew = (layer) => { if (!pc) return; gl.depthMask(true); try { drawNewProp(pk, layer, pc); } catch (e) { if (!S.propWarn) { S.propWarn = 1; console.warn('static: prop failed', pk, e); } } gl.depthMask(false); };
-    drawNew('back'); furSetup();
+    const gear = (layer) => { if (!pal.bunny) return; gl.depthMask(true); try { drawBunnyGear(layer, { M: G.props, solid, B: body, k: 1 }); } catch (e) { if (!S.gearWarn) { S.gearWarn = 1; console.warn('static: gear failed', e); } } gl.depthMask(false); };
+    drawNew('back'); gear('back'); furSetup();
     for (const f of furList.slice().sort((a, b) => a.z - b.z)) fur(f.m, f.part, f.model, f.part === 6 ? 8 : layers, f.palm || 0);
-    drawNew('front');
+    drawNew('front'); gear('front');
     {
       const pr = G.prog.strand; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); setModel(pr, body); palette(pr); gl.uniform1i(pr.u('uNoise'), 0);
       gl.uniform1f(pr.u('uPuff'), uPuff); gl.uniform1f(pr.u('uTime'), S.t); gl.uniform1f(pr.u('uBreeze'), uBreeze); gl.uniform1f(pr.u('uTint'), uTint);
@@ -501,7 +516,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     // light: the bulb's halo, and static crackling off the coat when it is worked up
     gl.blendFunc(gl.ONE, gl.ONE);
     const halo = Math.max(p.halo, bulb * .42);
-    if (halo > .02) sprite(add(antTip, [0, 0, 8]), 22 + 8 * p.halo, 22 + 8 * p.halo, [1, .74, .34, halo * .55], 1);
+    if (halo > .02) sprite(add(antTip, [0, pal.bunny ? 5 : 0, 8]), 22 + 8 * p.halo, 22 + 8 * p.halo, pal.bunny ? [1, .55, .72, halo * .6] : [1, .74, .34, halo * .55], 1);
     const charge = reduce ? 0 : (p.petting ? .7 : 0) + p.mon + (p.mood === 'scared' || p.mood === 'surprised' ? .5 : 0) + (p.held ? .35 : 0);
     if (charge > 0 && Math.random() < dt * 14 * charge) {
       const d = norm([R(-1, 1), R(-.6, 1), R(-.2, 1)]);
