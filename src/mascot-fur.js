@@ -10,7 +10,7 @@ import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds, dr
 export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
   cream:    { base: '#e3caa0', deep: '#a9815a', tip: '#fbeac9', cream: '#fbefda', creamTip: '#fffdf6', inner: '#f0aca4', bean: '#e59a90', brow: '#6b4830', iris: '#8a5a2c', nose: '#b4685f', claw: '#f3e6c8' },
-  bunny:    { base: '#f7e0c8', deep: '#e2b79e', tip: '#fff7ec', cream: '#fff8ef', creamTip: '#fffdf8', inner: '#f7a6b5', bean: '#f4909f', brow: '#9a6652', iris: '#4a2a22', nose: '#ea7d90', claw: '#f9dcd8', bunny: true },
+  bunny:    { base: '#f8e3cd', deep: '#efcdb7', tip: '#fff7ec', cream: '#fff8ef', creamTip: '#fffdf8', inner: '#f7a6b5', bean: '#f4909f', brow: '#cf9a85', iris: '#4a2a22', nose: '#ea7d90', claw: '#f9dcd8', bunny: true },
   midnight: { base: '#5c4639', deep: '#2b1d16', tip: '#957763', cream: '#e8d5b6', creamTip: '#fff4de', inner: '#d88d84', bean: '#d9867d', brow: '#1f120b', iris: '#c48a3a', nose: '#2a1611', claw: '#f3e6c8' },
 };
 
@@ -194,11 +194,12 @@ const FEEL = {
   scared: { back: .75, tail: [18, .35, -.5], puff: .38 }, surprised: { up: 1, tail: [3, .3, .8], puff: .28 }, smug: { up: .2, asym: .45, tail: [3, .8, .5] },
   curious: { up: .3, asym: .85, tail: [3.5, .8, .4] }, dizzy: { droop: .35, asym: -.6, tail: [2, .5, -.3] }, shy: { droop: .4, tail: [3, .5, -.3] },
   bliss: { up: 0, droop: .18, tail: [3, .9, .1] }, dreamy: { droop: .24, tail: [2, .8, 0] },
+  pout: { back: .5, droop: .15, tail: [7, .5, .15], puff: .16 }, giddy: { up: .5, tail: [12, 1.3, .5], puff: .06 },
 };
 /* ear curves, relative to where the ear grows (right ear; x is mirrored for the left): bend point, then tip */
 const EAR = { rest: [[23, 22, 0], [40, -1, 8]], up: [[9, 28, 0], [21, 50, 4]], droop: [[25, 5, 2], [27, -34, 12]], back: [[22, 9, -14], [45, -8, -20]] };
 /* the bunny's long lop ears: they leave the top of the head, bow outwards and hang down past the cheeks */
-const EAR_LOP = { rest: [[27, 10, -6], [38, -48, 0]], up: [[21, 26, -4], [31, -20, 4]], droop: [[28, 0, -4], [33, -62, 4]], back: [[24, 8, -14], [40, -30, -14]] };
+const EAR_LOP = { rest: [[30, 6, -2], [35, -62, 5]], up: [[26, 22, -2], [31, -32, 6]], droop: [[31, -2, -2], [33, -74, 6]], back: [[24, 8, -14], [36, -34, -14]] };
 
 export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
   const canvas = document.createElement('canvas');
@@ -246,6 +247,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
   }
   function palette(pr) {
     for (const [u, k] of [['uBase', 'base'], ['uTip', 'tip'], ['uDeep', 'deep'], ['uCream', 'cream'], ['uCreamTip', 'creamTip'], ['uInner', 'inner'], ['uBean', 'bean'], ['uBrowCol', 'brow']]) gl.uniform3fv(pr.u(u), rgb(pal[k]));
+    gl.uniform1f(pr.u('uPlain'), pal.bunny ? 1 : 0);
   }
   const fur = (mesh, part, model, layers, palm = 0, puff = 1) => {
     const pr = G.prog.fur; setModel(pr, model); gl.uniform1i(pr.u('uPart'), part); gl.uniform1f(pr.u('uLayers'), layers); gl.uniform1f(pr.u('uPuff'), uPuff * puff); gl.uniform1f(pr.u('uPalm'), palm);
@@ -289,9 +291,10 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     let yawT = walkYaw + p.look[0] * (p.walking ? .14 : .40);
     if (p.grip) yawT = p.face * .34;
     if (p.sleeping) yawT = p.face * .24;
-    if (p.write) yawT = p.face * WRITE_YAW + p.look[0] * .08;           // chalking on the desk: the whole body turns to the writing, the way people face a board
+    if (p.write) yawT = p.face * WRITE_YAW + p.look[0] * .08;
+    if (p.turn) yawT = p.face * p.turn + p.look[0] * .06;           // a huffy turn away (Priya's nakhre): shoulder to the visitor, nose in the air           // chalking on the desk: the whole body turns to the writing, the way people face a board
     S.yaw += (yawT - S.yaw) * ease(7);
-    const pitchT = p.look[1] * .22 + (p.sleeping ? .17 : 0) + (p.mood === 'sad' ? .15 : 0) - (p.mood === 'smug' ? .10 : 0);
+    const pitchT = p.look[1] * .22 + (p.sleeping ? .17 : 0) + (p.mood === 'sad' ? .15 : 0) - (p.mood === 'smug' ? .10 : 0) - (p.turn ? .12 : 0);
     S.pitch += (pitchT - S.pitch) * ease(6);
     const spin = p.spin > 0 ? (1 - p.spin) * TAU * p.face : 0;
     const yaw = S.yaw + spin + (p.dizzy ? Math.sin(S.t * 6.3) * .28 : 0), pitch = S.pitch + p.beat * .085 + (p.dizzy ? Math.cos(S.t * 5.1) * .1 : 0);
@@ -335,7 +338,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
         return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? 1 : .4)), [0, 0, 0]);
       };
       const base = xf(body, rest), bend = spring(key + 'c', at(0), dt, 300, 24, 12), tip = spring(key + 't', at(1), dt, 150, 11.5, 22);
-      if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (6.4 + 11.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8), th: (t) => (4 + 1.8 * Math.sin(Math.PI * t)) * cap(t, .84), fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
+      if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 8.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8), th: (t) => (4 + 1.8 * Math.sin(Math.PI * t)) * cap(t, .84), fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
       else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), th: (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
       return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
     });
@@ -448,8 +451,8 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
 
     // antenna and its little light
     const sway = (p.antenna * Math.PI) / 180;
-    const antBase = xf(body, [0, pal.bunny ? 55 : 45, 4]), antTip = spring('bulb', add(xf(body, [Math.sin(sway) * (pal.bunny ? 20 : 30), (pal.bunny ? 55 : 45) + Math.cos(sway) * (pal.bunny ? 25 : 33), 6]), mul(inertia, .9)), dt, 120, 7.5, 20);
-    const antMid = add(mul(add(antBase, antTip), .5), add(mul(sub(antTip, xf(body, [0, 78, 6])), -.45), [pal.bunny ? -3 : -10, 3, 0]));
+    const antBase = xf(body, [0, pal.bunny ? 54 : 45, 4]), antTip = spring('bulb', add(xf(body, [Math.sin(sway) * (pal.bunny ? 12 : 30), (pal.bunny ? 54 : 45) + Math.cos(sway) * (pal.bunny ? 19 : 33), 6]), mul(inertia, .9)), dt, 120, 7.5, 20);
+    const antMid = add(mul(add(antBase, antTip), .5), add(mul(sub(antTip, xf(body, [0, pal.bunny ? 74 : 78, 6])), -.45), [pal.bunny ? -2 : -10, 3, 0]));
     tubeUp('antenna', antBase, antMid, antTip, { front, seed: 0, w: (t) => (pal.bunny ? lerp(1.5, .9, t) : lerp(2.0, 1.25, t)), fur: () => 0 });
     solid(G.tube.antenna, IDENT, pal.bunny ? [.96, .56, .68] : [.56, .43, .26], pal.bunny ? { gloss: .8, tight: 40 } : { gloss: .6, tight: 30, metal: .5 });
     const bulb = clamp(p.bulb, 0, 1);
