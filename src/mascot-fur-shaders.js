@@ -32,6 +32,7 @@ float rimTerm(vec3 n) { return pow(1.0 - clamp(n.z, 0.0, 1.0), 2.3) * smoothstep
 /* what colour the coat is at any point of the body, and where no fur may grow */
 const PAINT = `
 uniform vec3 uBase, uTip, uDeep, uCream, uCreamTip, uInner, uBean, uBrowCol;
+uniform float uPlain;                 // 1 for a coat with no record on its tummy (the bunny)
 uniform sampler3D uNoise;
 vec3 coat(float h) { return mix(mix(uDeep, uBase, smoothstep(0.0, 0.5, h)), uTip, smoothstep(0.5, 1.0, h)); }
 vec3 pale(float h) { return mix(uCream * 0.90, uCreamTip, smoothstep(0.0, 1.0, h)); }
@@ -51,7 +52,7 @@ vec3 bodyColor(vec3 r, float h, out float groove) {
   c = mix(c, pale(h), w);
   // the record on its tummy: fine grooves around the brass button
   float d = length(f - vec2(0.0, -31.0));
-  groove = smoothstep(0.24, 0.46, abs(fract(d / 3.7) - 0.5)) * smoothstep(6.5, 8.0, d) * (1.0 - smoothstep(16.0, 19.0, d)) * front;
+  groove = smoothstep(0.24, 0.46, abs(fract(d / 3.7) - 0.5)) * smoothstep(6.5, 8.0, d) * (1.0 - smoothstep(16.0, 19.0, d)) * front * (1.0 - uPlain);
   c = mix(c, c * vec3(0.74, 0.62, 0.52), groove * 0.85);
   return c;
 }`;

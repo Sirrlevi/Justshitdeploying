@@ -183,3 +183,60 @@ html.priya .links a:nth-child(2) svg { transform: scale(1.07); }
 html.priya .links .disc { fill: currentColor; stroke: none; }
 html.priya .links a:nth-child(2) svg path { stroke: #fbe9e4; stroke-width: 1.9; }
 html.priya .links a:hover, html.priya .links a:focus-visible { color: #9c5a63; box-shadow: inset 0 0 0 calc(2 * var(--q)) #c58a92, 0 calc(4 * var(--q)) calc(14 * var(--q)) rgba(200, 120, 130, .28); }
+
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════
+   The bloom: the pink that carries the page from the night theme into hers (and back). It grows out of the mascot until it covers
+   everything, the theme flips underneath it, then it fades away while petals and hearts drift down. Not scoped to html.priya,
+   because it plays before the class is added and after it is removed.
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+@property --pzr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.pzv {
+  position: fixed; inset: 0; z-index: 38; pointer-events: none; --pzr: 0px;
+  background: radial-gradient(120% 95% at var(--x) var(--y), #fff6f8 0%, #ffe3ec 34%, #fbc3d5 72%, #f6a9c2 100%);
+  -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--pzr) - 16vmax), transparent var(--pzr));
+          mask-image: radial-gradient(circle at var(--x) var(--y), #000 calc(var(--pzr) - 16vmax), transparent var(--pzr));
+}
+.pzv.dark { background: radial-gradient(120% 95% at var(--x) var(--y), #3a2b21 0%, #241a14 60%, #17110d 100%); }
+.pzv.grow { animation: pzgrow 1.15s cubic-bezier(.55, 0, .25, 1) forwards; }
+.pzv.fade { animation: pzfade 1.35s ease-in forwards; }
+@keyframes pzgrow { from { opacity: .35; } to { --pzr: 210vmax; opacity: 1; } }      /* (the opacity ramp is what a browser without @property still shows) */
+@keyframes pzfade { from { opacity: 1; } to { opacity: 0; } }
+.pzp { position: fixed; inset: 0; z-index: 39; pointer-events: none; overflow: hidden; }
+.pzp i { position: absolute; top: -8%; opacity: 0; font-style: normal; will-change: transform, opacity; animation: pzfall var(--t) linear var(--d) forwards; }
+.pzp i.pzl { width: calc(15px * var(--s)); height: calc(11px * var(--s)); border-radius: 85% 0 85% 0; background: linear-gradient(135deg, #ffe4ec, #f391b3); box-shadow: 0 1px 3px rgba(190, 80, 110, .25); }
+.pzp i.pzh { font-size: calc(17px * var(--s)); line-height: 1; color: #f06a93; }
+@keyframes pzfall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--sx), 116vh, 0) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .pzv.grow, .pzv.fade { animation-duration: .01ms; } .pzp { display: none; } }
+
+/* the flash that hides the swap from the old coat to the bunny, and her fake tears */
+.stm.pflash { filter: brightness(2.7) saturate(.3) !important; transition: filter .1s ease-out !important; }
+.stm .ptear { position: absolute; width: 6%; height: 9%; border-radius: 50% 50% 55% 55% / 62% 62% 42% 42%; background: linear-gradient(#f3fbff, #9fd6f6); opacity: 0; pointer-events: none; z-index: 3; }
+.stm.crying .ptear { animation: ptear 1.05s ease-in infinite; }
+.stm.crying .ptear + .ptear { animation-delay: .38s; }
+@keyframes ptear { 0% { opacity: 0; transform: translateY(0) scale(.5); } 18% { opacity: .95; } 100% { opacity: 0; transform: translateY(240%) scale(1); } }
+
+/* her cards, notes and hearts: the same shapes as everyone's, in her colours (the card colours are six variables, see styles.css) */
+html.priya .mbub, html.priya .mchip, html.priya .mname, html.priya .mpaint {
+  --card-hi: #fff8fa; --card-lo: #ffe2eb; --card-brass: #ec7fa0; --card-line: rgba(236, 127, 160, .62); --card-ink: #7d3d55; --card-mute: #b98197;
+}
+html.priya .mbub svg { filter: drop-shadow(0 8px 12px rgba(150, 70, 100, .2)) drop-shadow(0 0 10px rgba(255, 160, 195, .3)); }
+html.priya .mtx { font-family: "Lora", Georgia, serif; font-style: italic; font-weight: 500; }
+html.priya .mbub.shout .mtx, html.priya .mbub.angry .mtx { font-weight: 600; }
+html.priya .mchip, html.priya .mname { box-shadow: 0 10px 22px rgba(150, 70, 100, .18), 0 0 14px rgba(255, 160, 195, .25), inset 0 1px 0 rgba(255, 255, 255, .7); }
+html.priya .mchip button, html.priya .mname__save { color: #fff; }
+html.priya .mchip { max-width: calc(100vw - 16px); }      /* her serif is wider: the sentence wraps, the buttons never do */
+html.priya .mchip > span { min-width: 0; }
+html.priya .mchip button { white-space: nowrap; flex: none; }
+html.priya .mchip button + button { color: var(--card-mute); box-shadow: inset 0 0 0 1px rgba(236, 127, 160, .35); }
+html.priya .mname__input { background: rgba(255, 255, 255, .62); border-color: rgba(236, 127, 160, .4); }
+html.priya .mname__input::placeholder { color: #c79aac; }
+html.priya .mn { color: #ec7fa0; text-shadow: 0 1px 6px rgba(255, 255, 255, .85); }
+html.priya .mn.mh { color: #ef5f8b; }
+html.priya .mdust { background: rgba(255, 214, 228, .9); }
+html.priya .mname-doodle { filter: drop-shadow(0 1px 2px rgba(255, 255, 255, .8)); }
+html.priya .mname-doodle__text { color: rgba(206, 78, 120, .96); }
+html.priya .mname-doodle__heart { color: rgba(222, 88, 130, .96); filter: drop-shadow(0 0 3px rgba(255, 190, 210, .6)); }
+
+/* she is drawn the size the prototype draws her (about 135 q from ear to ear), a good deal bigger than Static */
+html.priya { --pq: calc(min(100vw, 100svh * 756 / 1174) / 756); }      /* 1 q (a pixel of the prototype) for things outside .stage, such as the mascot */
+html.priya .stm { --ms: clamp(54px, calc(132 * var(--pq)), 104px); }
