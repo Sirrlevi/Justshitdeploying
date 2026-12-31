@@ -126,7 +126,17 @@ html.priya .engrave {
   background: linear-gradient(180deg, #a67b5b 0%, #9a7153 55%, #8e684b 100%); -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 calc(.6 * var(--q)) 0 rgba(255, 240, 224, .45));
 }
-html.priya .engrave.torch-lit { background: linear-gradient(180deg, #fff6e6 0%, #ffd9bc 50%, #f2a994 100%); -webkit-background-clip: text; background-clip: text; }
+/* the flashlight visit, re-tinted for the blush page: the warm gold glow disappears on pink, so the lit name turns deep rose with a soft white-and-pink bloom, and the beam is a gentle pink-white wedge instead of a gold one */
+html.priya .engrave.torch-lit {
+  background: linear-gradient(180deg, #e2587a 0%, #c2395f 52%, #922746 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 calc(1.2 * var(--q)) rgba(255, 255, 255, .85)) drop-shadow(0 0 calc(4.5 * var(--q)) rgba(255, 120, 155, .45));
+}
+html.priya .mtl__beam { background: linear-gradient(90deg, rgba(255, 238, 244, .72) 0%, rgba(255, 198, 216, .44) 50%, rgba(255, 160, 188, .2) 100%); }
+html.priya .mtl-spot { background: radial-gradient(ellipse at center, rgba(255, 240, 246, .26) 0%, rgba(255, 198, 216, .4) 38%, rgba(255, 160, 190, .14) 58%, transparent 74%); }
+html.priya .mtl.lit .mtl__lens { background: radial-gradient(circle at 40% 45%, #ffffff 0%, #ffe4ec 55%, #ffb3c6 100%); box-shadow: 0 0 5px 2px rgba(255, 170, 196, .9); }
+html.priya .mtl__grip { background: repeating-linear-gradient(90deg, rgba(120, 50, 60, .22) 0 1px, transparent 1px 4px), linear-gradient(180deg, #f7cdbb 0%, #d79a8c 46%, #a8626c 100%); border-color: rgba(255, 240, 228, .6); box-shadow: 0 1px 2px rgba(120, 60, 70, .45); }
+html.priya .mtl__head { background: linear-gradient(180deg, #fbe3d2 0%, #d9a597 50%, #a8626c 100%); }
+html.priya .mtl__lens { background: radial-gradient(circle at 40% 40%, #f3d9d0 0%, #cf9a94 70%, #8d4f5c 100%); }
 
 /* ───────── type and controls under the deck ───────── */
 html.priya .caption { position: absolute; inset: 0; width: auto; display: block; }

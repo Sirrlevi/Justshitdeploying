@@ -1512,12 +1512,13 @@ export function initMascot(S, audio, api) {
     while (M.mode !== 'walk') await wait(140, g);
     const now = performance.now(); lastTick = now; if (!M.hold) M.micT = 0; arms(...REST); M.tgt = null; M.dance = 0; M.sway = 0; M.fing = 0; M.rest = 0; M.tilt = 0; M.nod = 0; M.shake = 0;
     if (queue.length > 6) queue.splice(0, queue.length - 6);            // never a backlog of stale reactions
+    if (!visitorConsent && namePanel.hidden) openNamePanel();         // whatever else is going on (a song, a drag, a restart of this loop), the name is always asked for
     if (!namePanel.hidden) { if (playing) return vibe(g); await wait(450, g); return; }
     if (queue.length) return run(queue.shift(), g);
     if (!welcomed) {
       welcomed = true; mood('happy', 3); arms(null, [-62, 30]);
+      if (!visitorConsent) { openNamePanel(); await say(L('hi'), 'say', g, 0, true, true); return; }      // first time here: the question is on screen at once with a short hello beside it, and nothing after this can skip it
       await say(visitorName ? (priya ? L('hiAgain').replace('{n}', firstName()) : `hey, ${visitorName}! good to see you again.`) : L('hi'), 'say', g, 1000);
-      if (!visitorConsent) { openNamePanel(); return; }
       void sendVisitReport();
       offer(); return;
     }
@@ -2078,7 +2079,8 @@ export function initMascot(S, audio, api) {
   }, 1000);
 
   measure(); const sp = spots(rects()), home = sp.find((s) => s.kind === 'home'), s0 = (home && (priya || Math.random() < .5) ? home : pick(sp.filter((s) => s.kind !== 'home' && s.kind !== 'prop')) || home) || { x: innerWidth / 2, y: innerHeight - 12 };
-  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' || s0.kind === 'deck' || (priya && s0.kind === 'home') ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : 1100);
+  M.x = s0.x; M.y = s0.y; M.sit = s0.kind === 'edge' || s0.kind === 'deck' || (priya && s0.kind === 'home') ? 1 : 0; btn.classList.add('on'); requestAnimationFrame(frame); setTimeout(loop, reduce ? 300 : visitorConsent ? 1100 : 650);
+  if (!visitorConsent) setTimeout(() => { if (alive && !visitorConsent && namePanel.hidden) openNamePanel(); }, reduce ? 700 : 1500);      // the safety net: even if the loop is busy, the question is up within a second and a half
   if (location.search.includes('debug')) window.__static = { M, get pet() { return pet; }, openName: openNamePanel, setBunny: (on) => pet?.setCoat(on ? 'bunny' : 'toffee'), get priya() { return priya; }, get sulking() { return sulking; }, setPriya: (on) => setPriya(on), push: (a) => { queue.push(a); interrupt(true); }, get pr() { return pr; }, setIdle: (ms) => { idleAt = performance.now() - ms; interrupt(); }, get raging() { return raging; }, get drag() { return drag; }, get calmUntil() { return calmUntil; }, get hoverT() { return hoverT; }, calmDown, rage: () => { calmUntil = 0; queue.push({ k: 'tantrum' }); interrupt(); }, smash: (name) => { calmUntil = 0; queue.push({ k: 'tantrum', smash: name }); interrupt(); }, runAct: (c, n) => { queue.push({ k: 'dbgact', c, n }); interrupt(); }, rageBeat: (...names) => { calmUntil = 0; queue.push({ k: 'tantrum', beats: names, only: true }); interrupt(); }, get calmLeft() { return Math.max(0, calmUntil - performance.now()); }, get tapLog() { return tapLog; }, get rageMs() { return rageEnd - rageStart; }, get rageLog() { return rageLog; }, get smashBusy() { return smash.busy(); }, get lastSmash() { return lastSmash; }, get movesBusy() { return moves.busy(); }, get lastMove() { return lastMove; }, get phase() { return phase; }, get smashes() { return smashCount; }, get op() { return op; }, get curious() { return curious; }, queue, interrupt, chip, get tourOn() { return tourOn; }, get bub() { return B; }, get writing() { return writingDoodle; }, get visitor() { return visitorName; }, get gen() { return gen; }, get lastTick() { return lastTick; }, get eggAt() { return eggAt; }, set eggAt(v) { eggAt = v; }, rects, spots, say, get playing() { return playing; }, doodle: () => { born = performance.now() - 60000; nextDoodleAt = 0; interrupt(); }, hit, BW: () => BW, BH: () => BH, beat, egg: (n) => { queue.push({ k: 'egg', n }); interrupt(); }, attention: () => attention(performance.now()), restSpots, pickRest };
   return () => { smash.clear(); moves.clear(); chip.remove(); namePanel.remove(); nameDoodle.remove(); D.el?.remove(); alive = false; interrupt(true); ac.abort(); clearInterval(settle); clearInterval(watch); clearTimeout(ht); clearTimeout(doodleFadeTimer); clearTimeout(doodleHideTimer); btn.remove(); glow.remove(); bub.remove(); paint.remove(); ring.remove(); rig.remove(); spot.remove(); $('.engrave')?.classList.remove('torch-lit'); pet?.destroy(); };
 }
