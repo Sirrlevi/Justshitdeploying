@@ -3,6 +3,8 @@
    with depth, so it overlaps the body and the paws the way a real thing would. mascot-fur.js owns the GL state and calls in here:
    propGrips() says where a prop wants the hands (only the guitar dictates them), drawProp() draws one layer of a prop. */
 
+import { frameOf, slabShape } from './mascot-rig.js';
+
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -321,3 +323,7 @@ export const hasProp = (kind) => !!DRAW[kind];
 export const holds = (kind) => ({ guitar: 'LR', dandiya: 'LR', drumsticks: 'LR', maracas: 'LR', dumbbells: 'LR', rose: 'R', trophy: 'R', mug: 'R', bottle: 'R' })[kind] || '';      // which paws close round it
 const HELD = new Set(['rose', 'dandiya', 'drumsticks', 'maracas', 'dumbbells', 'trophy', 'mug', 'bottle']);      // small things in small paws: drawn a little chunky so they read at mascot size
 export function drawProp(kind, layer, c) { const f = DRAW[kind]; if (f) f(HELD.has(kind) ? { ...c, k: c.k * 1.3 } : c, layer); }
+
+/* the guitar body as something solid (mascot-rig.js): arms and paws rest on its face instead of passing through it */
+export const guitarSolid = (c) => slabShape(frameOf(gFrame(c).G), GUITAR_OUT, 7.6);
+export const guitarFrame = (c) => gFrame(c).G, GUITAR_OUTLINE = GUITAR_OUT;      // for the pose lab's measurements

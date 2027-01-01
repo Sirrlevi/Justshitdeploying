@@ -5,7 +5,8 @@
    The creature: a round, deep-furred night animal with floppy ears, cheek tufts, a glow-bulb antenna,
    a plume tail and a tummy that is a tiny record with a brass button. */
 import { FUR_VS, FUR_FS, STRAND_VS, STRAND_FS, MESH_VS, SOLID_FS, EYE_FS, SPRITE_VS, SPRITE_FS } from './mascot-fur-shaders.js';
-import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds, drawBunnyGear, drawBunnyHeart } from './mascot-props.js';
+import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds, drawBunnyGear, drawBunnyHeart, guitarSolid, guitarFrame } from './mascot-props.js';
+import { bodyNormal, rayOut, surfaceZ, frameOf, bodyShape, cupShape, behindCup, chainShape, ballShape, relaxCurve, leafSpread, solveArm, bezier } from './mascot-rig.js';
 
 export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
@@ -38,21 +39,6 @@ const xd = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5
 const normalMat = (m) => { const a = [m[0], m[1], m[2]], b = [m[4], m[5], m[6]], c = [m[8], m[9], m[10]], d = dot(a, cross(b, c)) || 1e-9; return [...mul(cross(b, c), 1 / d), ...mul(cross(c, a), 1 / d), ...mul(cross(a, b), 1 / d)]; };
 const IDENT = Mt(0, 0, 0);
 
-/* ── shape of the body: a signed distance field, smooth unions of a few soft lumps ── */
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
-const ell = (x, y, z, rx, ry, rz) => { const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz)); return k1 ? (k0 * (k0 - 1)) / k1 : -Math.min(rx, ry, rz); };
-function bodySDF(x, y, z) {
-  const pear = 1 + .085 * smooth(10, -34, y);                                  // fuller at the bottom, like something that sits well
-  let d = ell(x / pear, y, z / pear, 40, 47, 36);
-  d = smin(d, ell(x + 29, y + 13, z - 9, 18, 15, 17), 10);                     // cheeks
-  d = smin(d, ell(x - 29, y + 13, z - 9, 18, 15, 17), 10);
-  d = smin(d, ell(x, y + 12, z - 27, 17, 12, 12.5), 8);                        // muzzle
-  d = smin(d, ell(x, y - 44, z - 5, 10, 8, 9), 7);                             // crown tuft, where the antenna grows
-  return -smin(-d, y + 46, 7);                                                 // flat-ish underside
-}
-const rayOut = (o, dir) => { let lo = 0, hi = 110; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (bodySDF(o[0] + dir[0] * m, o[1] + dir[1] * m, o[2] + dir[2] * m) < 0) lo = m; else hi = m; } return lo; };
-const bodyNormal = (p) => { const e = .25, f = bodySDF; return norm([f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)]); };
-const surfaceZ = (x, y) => rayOut([x, y, 0], [0, 0, 1]);
 
 function bodyFur([x, y, z]) {
   const near = (cx, cy, cz, r) => Math.max(0, 1 - Math.hypot(x - cx, y - cy, z - cz) / r);
@@ -325,24 +311,6 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     }
     S.touch += (touchT - S.touch) * ease(touchT ? 16 : 4); uTouch = [S.wx, S.wy, reduce ? 0 : S.touch, 26]; uStroke = [S.sx, S.sy];
 
-    /* ── ears ── */
-    for (const k of ['up', 'droop', 'back', 'asym']) S.ears[k] += (((p.petting && k === 'back' ? .55 : p.petting && k === 'up' ? 0 : feel[k]) || 0) - S.ears[k]) * ease(9);
-    if (!reduce && !p.sleeping && (S.twitch -= dt) < 0) { S.twitch = R(2.2, 6.5); const s = springs[Math.random() < .5 ? 'earLt' : 'earRt']; if (s) { s.v[1] += R(90, 170); s.v[0] += R(-60, 60); } }
-    const ears = ['earL', 'earR'].map((key, i) => {
-      const side = i ? 1 : -1, E = S.ears, up = clamp(E.up + side * E.asym * .45, 0, 1), droop = clamp(E.droop - side * E.asym * .25, 0, 1), back = E.back;
-      const rest = pal.bunny ? [25 * side, 34, -6] : [23.5 * side, 36, -2];
-      const EA = pal.bunny ? EAR_LOP : EAR;
-      const at = (j) => {
-        const v = [0, 1, 2].map((a) => EA.rest[j][a] + up * (EA.up[j][a] - EA.rest[j][a]) + droop * (EA.droop[j][a] - EA.rest[j][a]) + back * (EA.back[j][a] - EA.rest[j][a]));
-        const bounce = j ? -p.beat * 8 + (p.walking ? Math.sin(p.phase * 2 + i) * 4 : 0) : 0;
-        return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? 1 : .4)), [0, 0, 0]);
-      };
-      const base = xf(body, rest), bend = spring(key + 'c', at(0), dt, 300, 24, 12), tip = spring(key + 't', at(1), dt, 150, 11.5, 22);
-      if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 8.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8), th: (t) => (4 + 1.8 * Math.sin(Math.PI * t)) * cap(t, .84), fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
-      else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), th: (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
-      return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
-    });
-
     /* ── tail ── */
     const [speed, amp, lift] = feel.tail;
     S.wag += dt * (p.playing && !p.sleeping ? Math.max(speed, 7.6) : speed);
@@ -364,7 +332,17 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     } : null;
     const gripPts = pc ? propGrips(pk, pc) : null;
 
-    /* ── arms and paws ── */
+    /* ── what is solid around the body right now: the torso, headphone cups, a slung guitar ── */
+    const F = frameOf(body), solids = [bodyShape(F)], cupK = pal.bunny ? 1 : pk === 'headphones' && pc ? pc.k : 0;
+    if (cupK > .4) for (const sd of [-1, 1]) solids.push(cupShape(F, sd, cupK));
+    if (pk === 'guitar' && pc) solids.push(guitarSolid(pc));
+
+    /* ── arms and paws ──
+       The flat choreography still says where each hand should appear on screen. That spot is only a first guess: the paw is then
+       walked toward the viewer until it rests on what it would sink into, and the elbow is bent around the same things (see solveArm). */
+    const fw = norm(xd(body, [0, 0, 1])), facing = smooth(.15, .5, fw[2]);
+    const liftZ = (P, Z) => { const w0 = 1 - P[2] / EYE_DIST, w1 = 1 - Z / EYE_DIST; return [(P[0] / w0) * w1, CY + ((P[1] - CY) / w0) * w1, Z]; };
+    const marchFrom = (e) => (d) => { const a = liftZ(e, e[2] + d), b = add(e, mul(fw, d)); return [0, 1, 2].map((i) => lerp(b[i], a[i], facing)); };      // toward the viewer, keeping the spot on screen; turned away, along the body's front
     const arms = [['armL', p.armL, 12], ['armR', p.armR, 88]].map(([key, hand, shoulderX]) => {
       const side = Math.sign(p.face * (shoulderX - 50));
       const shoulder = xf(body, [side * 34, -6, 8]);
@@ -373,16 +351,39 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       if (was && !p.grip && !p.chalk) end = [0, 1, 2].map((i) => was[i] + (end[i] - was[i]) * ease(30));      // a face flip swings the arm across instead of teleporting it
       S.hands[key] = end;
       if (gripPts) { const gp = gripPts[key === 'armL' ? 'L' : 'R']; if (gp) end = [0, 1, 2].map((i) => lerp(end[i], gp[i], gripK)); }      // a slung guitar dictates where the paws go
-      const length = vlen(sub(end, shoulder)), slack = clamp(1 - length / 60, 0, 1), thin = clamp(1.12 - length / 260, .72, 1.05);
-      const over = smooth(-6, 26, -side * end[0]) * smooth(-34, -4, end[1]);             // reaching across: dip the arm under the chin, not over the eyes
-      const elbow = add(mul(add(shoulder, end), .5), [side * (5 + 12 * slack) * (1 - over), -10 * slack - 66 * over, 7 + 33 * over]);
-      tubeUp(key, shoulder, elbow, end, { front, seed: 230 + shoulderX, w: (t) => lerp(10.6, 6.6, smooth(0, .8, t)) * thin * (1 - .2 * over), fur: (t) => lerp(3.8, 2.4, t) });
-      const up = norm(sub(end, elbow)); let f = sub([0, 0, 1], mul(up, up[2])); f = norm(vlen(f) < .05 ? [0, -1, 0] : f); const r = cross(up, f);
+      const guess = end, A = solveArm({ shoulder, end, side, shapes: solids, march: marchFrom(end) });
+      end = A.end;
+      tubeUp(key, shoulder, A.elbow, end, { front, seed: 230 + shoulderX, w: A.w, fur: (t) => lerp(3.8, 2.4, t) });
+      const up = norm(sub(end, A.elbow)); let f = sub([0, 0, 1], mul(up, up[2])); f = norm(vlen(f) < .05 ? [0, -1, 0] : f); const r = cross(up, f);
       const at = add(end, mul(up, 1.5));
-      return { m: G.tube[key], paw: basis(r, up, f, at), end: at, up, palm: smooth(-.15, .55, up[1]), z: end[2] };
+      return { m: G.tube[key], paw: basis(r, up, f, at), end: at, up, palm: smooth(-.15, .55, up[1]), z: end[2], shoulder, elbow: A.elbow, w: A.w, push: sub(end, guess) };
     });
 
     if (pc) pc.hand = { L: arms[0], R: arms[1] };
+
+    /* ── ears: they hang from springs, then give way to what is in their path (a paw, a forearm, a headphone cup) ── */
+    for (const k of ['up', 'droop', 'back', 'asym']) S.ears[k] += (((p.petting && k === 'back' ? .55 : p.petting && k === 'up' ? 0 : feel[k]) || 0) - S.ears[k]) * ease(9);
+    if (!reduce && !p.sleeping && (S.twitch -= dt) < 0) { S.twitch = R(2.2, 6.5); const s = springs[Math.random() < .5 ? 'earLt' : 'earRt']; if (s) { s.v[1] += R(90, 170); s.v[0] += R(-60, 60); } }
+    const earWide = pal.bunny ? (t) => (5 + 8.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8) : (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), earSpread = leafSpread(earWide);
+    const earThick = pal.bunny ? (t) => (4 + 1.8 * Math.sin(Math.PI * t)) * cap(t, .84) : (t) => (4.2 + 1.6 * Math.sin(Math.PI * t)) * cap(t, .8), guards = [];
+    for (const a of arms) { const ts = [.3, .5, .7, .9]; guards.push(chainShape(ts.map((t) => bezier(a.shoulder, a.elbow, a.end, t)), ts.map((t) => a.w(t) + 1)), ballShape(a.end, 9)); }
+    if (cupK > .4) for (const sd of [-1, 1]) guards.push(behindCup(F, sd, cupK));
+    const ears = ['earL', 'earR'].map((key, i) => {
+      const side = i ? 1 : -1, E = S.ears, up = clamp(E.up + side * E.asym * .45, 0, 1), droop = clamp(E.droop - side * E.asym * .25, 0, 1), back = E.back;
+      const rest = pal.bunny ? [25 * side, 34, -6] : [23.5 * side, 36, -2];
+      const EA = pal.bunny ? EAR_LOP : EAR;
+      const at = (j) => {
+        const v = [0, 1, 2].map((a) => EA.rest[j][a] + up * (EA.up[j][a] - EA.rest[j][a]) + droop * (EA.droop[j][a] - EA.rest[j][a]) + back * (EA.back[j][a] - EA.rest[j][a]));
+        const bounce = j ? -p.beat * 8 + (p.walking ? Math.sin(p.phase * 2 + i) * 4 : 0) : 0;
+        return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? 1 : .4)), [0, 0, 0]);
+      };
+      const base = xf(body, rest), [bend, tip] = relaxCurve(base, spring(key + 'c', at(0), dt, 300, 24, 12), spring(key + 't', at(1), dt, 150, 11.5, 22), { shapes: guards, radius: earThick, spread: earSpread, ts: [.3, .5, .7, .85, .95, 1], pad: .5, moveEnd: true, iters: 4, maxShift: 40 });
+      if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: earWide, th: earThick, fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
+      else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: earWide, th: earThick, fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
+      return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
+    });
+
+    S.dbg = { body, cupK, pk, guitar: pk === 'guitar' && pc ? guitarFrame(pc) : null, paws: arms.map((a) => a.paw), ends: arms.map((a) => a.end), pushes: arms.map((a) => a.push) };      // what the pose lab measures (see debug())
 
     /* ── feet, and the leg that carries one when it is flung out for a kick ── */
     S.sole += ((p.sit ? 1 : 0) - S.sole) * ease(8);
@@ -468,7 +469,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       solid(G.tube[key], IDENT, rgb(pal.claw), { gloss: .5, tight: 30 });
     }
     if (p.mic > .03) {
-      const a = (p.micTilt * Math.PI) / 180, k = p.mic, [hx, hy] = p.armR, head = onScreen(hx + Math.sin(a) * 19 * k, hy - Math.cos(a) * 19 * k, 40), foot = onScreen(hx - Math.sin(a) * 17 * k, hy + Math.cos(a) * 17 * k, 36);
+      const a = (p.micTilt * Math.PI) / 180, k = p.mic, [hx, hy] = p.armR, push = arms[1].push, head = add(onScreen(hx + Math.sin(a) * 19 * k, hy - Math.cos(a) * 19 * k, 40), push), foot = add(onScreen(hx - Math.sin(a) * 17 * k, hy + Math.cos(a) * 17 * k, 36), push);
       tubeUp('mic', foot, mul(add(foot, head), .5), head, { front, seed: 0, w: (t) => lerp(2.8, 4.2, t) * k, fur: () => 0 });
       solid(G.tube.mic, IDENT, [.30, .24, .17], { gloss: .8, tight: 30, metal: .5 });
       solid(U, chain(Mt(...head), Ms(9 * k, 10 * k, 9 * k)), [.90, .76, .50], { gloss: 1, tight: 30, metal: .75, grille: 1 });
@@ -532,6 +533,13 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
 
   return {
     draw,
+    /* geometry of the last frame for the pose lab: the limbs' skin points, the body frame, what was worn */
+    debug() {
+      if (!S.dbg || !G) return null;
+      const n = (RINGS + 1) * SIDES, tubes = {};
+      for (const k of ['armL', 'armR', 'earL', 'earR']) { const d = G.tube[k].data, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(d.subarray(i * STRIDE, i * STRIDE + 3), i * 3); tubes[k] = a; }
+      return { ...S.dbg, tubes, rings: RINGS, sides: SIDES, bunny: !!pal.bunny };
+    },
     setCoat(name) { pal = COATS[name] || pal; },
     destroy() {
       window.removeEventListener('pointermove', onPointer); window.removeEventListener('pointerdown', onPointer);
