@@ -192,19 +192,18 @@ export function initMascot(S, audio, api) {
   // while it signs a name, taps and reactions wait their turn. force is only for real emergencies: picked up, stuck, or the page closing
   const interrupt = (force) => { if ((writingDoodle || ceremony) && !force) return; gen++; M.prop = null; pend.forEach((p) => { clearTimeout(p.t); p.rej('x'); }); pend.clear(); pendMove.forEach((h) => h.rej('x')); pendMove.clear(); };
   const measure = () => { size = btn.offsetWidth || 72; BW = size * .4; BH = size * .88; };
-  /* Fixed mascot coordinates use the visible browser viewport (clientX/clientY space).
-     The WebGL canvas is 200% of the button, but much of that canvas is transparent. Bound the
-     rendered plush, ears and paws—not the empty canvas—so she can roam across the page. */
+  /* Page-edge bounds in the same CSS-pixel coordinate space as pointer events and position:fixed.
+     The mascot button is size×size, with left = x - size/2 and top = y - .943*size
+     (transform-origin: 50% 94%). Keep that real box inside the webpage viewport; do not
+     reserve arbitrary extra space for the transparent 2× WebGL canvas. */
   const viewportBounds = () => {
     const w = Math.max(1, innerWidth || document.documentElement.clientWidth);
     const h = Math.max(1, innerHeight || document.documentElement.clientHeight);
-    const scale = 1 + .28 * cl(M.mon || 0, 0, 1);
-    /* Measured against the 2x canvas placement in styles.css:
-       horizontal visible envelope ≈ .78 mascot sizes; top ≈ 1.35; feet/tail below anchor ≈ .22.
-       Add only a small anti-clipping pad. Wall positions stay fixed while the bunny squishes. */
-    const insetX = Math.min(size * .78 * scale + 3, Math.max(0, (w - 8) / 2));
-    const insetTop = Math.min(size * 1.35 * scale + 4, Math.max(0, (h - 8) / 2));
-    const insetBottom = Math.min(size * .22 * scale + 3, Math.max(0, (h - 8) / 2));
+    const growth = 1 + .28 * cl(M.mon || 0, 0, 1);
+    const squashX = 1 + .18 * (cl(M.sq || 0, 0, 1) + .34);
+    const insetX = Math.min(size * .5 * growth * squashX + 2, w / 2);
+    const insetTop = Math.min(size * .943 * growth + 2, h / 2);
+    const insetBottom = Math.min(size * .057 * growth + 2, h / 2);
     return {
       minX: insetX,
       maxX: Math.max(insetX, w - insetX),
@@ -247,8 +246,8 @@ export function initMascot(S, audio, api) {
     rs.forEach((r) => { const kind = PROP_KINDS.includes(r.n) ? 'prop' : r.n === 'deck' ? 'deck' : 'edge'; (kind === 'prop' ? [.5] : [.2, .5, .8]).forEach((f) => add(r.l + (r.r - r.l) * f, r.t, kind)); });
     /* open floor is a jittered grid, so there are plenty of places to go however crowded the page is (a phone has very few free spots, and a random
        scatter left it with two or three: he kept hopping between the same ones) */
-    const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95);
-    for (let y = BH + 8; y < innerHeight - 6; y += gy) for (let x = BW + 8; x < innerWidth - BW - 6; x += gx) add(x + R(-gx * .3, gx * .3), y + R(-gy * .3, gy * .3), 'floor');
+    const gx = Math.max(52, BW * 2.1), gy = Math.max(46, BH * .95), bounds = viewportBounds();
+    for (let y = bounds.minY; y <= bounds.maxY; y += gy) for (let x = bounds.minX; x <= bounds.maxX; x += gx) add(x + R(-gx * .3, gx * .3), y + R(-gy * .3, gy * .3), 'floor');
     const sc = $('#scene')?.getBoundingClientRect(), ph = priya ? priyaHome() : null; if (ph) add(ph.x, ph.y, 'home'); else if (sc) add(sc.left + sc.width / 2, sc.top + sc.height * .115, 'home');   // where the old title used to be
     return out;
   }
