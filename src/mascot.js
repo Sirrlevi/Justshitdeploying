@@ -192,16 +192,27 @@ export function initMascot(S, audio, api) {
   // while it signs a name, taps and reactions wait their turn. force is only for real emergencies: picked up, stuck, or the page closing
   const interrupt = (force) => { if ((writingDoodle || ceremony) && !force) return; gen++; M.prop = null; pend.forEach((p) => { clearTimeout(p.t); p.rej('x'); }); pend.clear(); pendMove.forEach((h) => h.rej('x')); pendMove.clear(); };
   const measure = () => { size = btn.offsetWidth || 72; BW = size * .4; BH = size * .88; };
-  /* The 3D canvas extends beyond the button to make room for ears and reaching paws. Keep a size-aware
-     safety envelope around the whole character, separate from the smaller obstacle hitbox. */
+  /* Fixed mascot coordinates use the visible browser viewport (clientX/clientY space).
+     The WebGL canvas is 200% of the button, but much of that canvas is transparent. Bound the
+     rendered plush, ears and paws—not the empty canvas—so she can roam across the page. */
   const viewportBounds = () => {
-    const w = Math.max(1, innerWidth || document.documentElement.clientWidth), h = Math.max(1, innerHeight || document.documentElement.clientHeight);
-    /* Canvas overflow is 1x the button horizontally, 1.52x above its anchor, and .48x below it.
-       Include the strongest body scale/squash as a safety margin; the wall itself never moves under pressure. */
-    const mx = Math.min(size * 1.72 + 6, w / 2);
-    const top = Math.min(size * 2.02 + 6, h / 2);
-    const bottom = Math.min(size * .66 + 4, h / 2);
-    return { minX: mx, maxX: Math.max(mx, w - mx), minY: top, maxY: Math.max(top, h - bottom), width: w, height: h };
+    const w = Math.max(1, innerWidth || document.documentElement.clientWidth);
+    const h = Math.max(1, innerHeight || document.documentElement.clientHeight);
+    const scale = 1 + .28 * cl(M.mon || 0, 0, 1);
+    /* Measured against the 2x canvas placement in styles.css:
+       horizontal visible envelope ≈ .78 mascot sizes; top ≈ 1.35; feet/tail below anchor ≈ .22.
+       Add only a small anti-clipping pad. Wall positions stay fixed while the bunny squishes. */
+    const insetX = Math.min(size * .78 * scale + 3, Math.max(0, (w - 8) / 2));
+    const insetTop = Math.min(size * 1.35 * scale + 4, Math.max(0, (h - 8) / 2));
+    const insetBottom = Math.min(size * .22 * scale + 3, Math.max(0, (h - 8) / 2));
+    return {
+      minX: insetX,
+      maxX: Math.max(insetX, w - insetX),
+      minY: insetTop,
+      maxY: Math.max(insetTop, h - insetBottom),
+      width: w,
+      height: h,
+    };
   };
   const clampAnchor = (x, y) => { const b = viewportBounds(); return { x: cl(x, b.minX, b.maxX), y: cl(y, b.minY, b.maxY) }; };
   const inV = (x, y) => { const b = viewportBounds(); return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY; };
