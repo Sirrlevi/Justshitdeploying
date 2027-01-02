@@ -6,7 +6,7 @@
    a plume tail and a tummy that is a tiny record with a brass button. */
 import { FUR_VS, FUR_FS, STRAND_VS, STRAND_FS, MESH_VS, SOLID_FS, EYE_FS, SPRITE_VS, SPRITE_FS } from './mascot-fur-shaders.js';
 import { buildPropMeshes, propGrips, drawProp as drawNewProp, hasProp, holds, drawBunnyGear, drawBunnyHeart, guitarSolid, guitarFrame } from './mascot-props.js';
-import { bodyNormal, rayOut, surfaceZ, frameOf, bodyShape, cupShape, behindCup, chainShape, ballShape, relaxCurve, leafSpread, solveArm, bezier } from './mascot-rig.js';
+import { bodyNormal, rayOut, surfaceZ, frameOf, bodyShape, cupShape, behindCup, chainShape, ballShape, relaxCurve, leafSpread, solveArm, follow, bezier } from './mascot-rig.js';
 
 export const COATS = {
   toffee:   { base: '#c48a5c', deep: '#7d4b30', tip: '#efc291', cream: '#f4e0bd', creamTip: '#fff8ea', inner: '#eda29a', bean: '#e08f86', brow: '#56331f', iris: '#a5622a', nose: '#6a342c', claw: '#f3e6c8' },
@@ -203,7 +203,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
   });
   const noseAt = [0, -2.6, surfaceZ(0, -2.6) - .4], buttonAt = [0, -31, surfaceZ(0, -31) + .3];
 
-  const S = { yaw: 0, pitch: 0, t: 0, px: null, py: null, vx: 0, vy: 0, puff: 0, wag: 0, sole: 0, twitch: 2, sniff: 4, sniffing: 0, touch: 0, joy: 0, wx: 0, wy: 0, sx: 0, sy: 0, ears: { up: 0, droop: 0, back: 0, asym: 0 }, hands: {}, sparks: [], quality: 1, slow: 0, owed: 0, skip: false };
+  const S = { yaw: 0, pitch: 0, t: 0, px: null, py: null, vx: 0, vy: 0, puff: 0, wag: 0, sole: 0, twitch: 2, sniff: 4, sniffing: 0, touch: 0, joy: 0, wx: 0, wy: 0, sx: 0, sy: 0, ears: { up: 0, droop: 0, back: 0, asym: 0 }, hands: {}, soft: {}, sparks: [], quality: 1, slow: 0, owed: 0, skip: false };
   const springs = {};
   const spring = (key, target, dt, k, c, max) => {
     const s = springs[key] || (springs[key] = { p: [...target], v: [0, 0, 0] });
@@ -340,9 +340,15 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     /* ── arms and paws ──
        The flat choreography still says where each hand should appear on screen. That spot is only a first guess: the paw is then
        walked toward the viewer until it rests on what it would sink into, and the elbow is bent around the same things (see solveArm). */
-    const fw = norm(xd(body, [0, 0, 1])), facing = smooth(.15, .5, fw[2]);
-    const liftZ = (P, Z) => { const w0 = 1 - P[2] / EYE_DIST, w1 = 1 - Z / EYE_DIST; return [(P[0] / w0) * w1, CY + ((P[1] - CY) / w0) * w1, Z]; };
-    const marchFrom = (e) => (d) => { const a = liftZ(e, e[2] + d), b = add(e, mul(fw, d)); return [0, 1, 2].map((i) => lerp(b[i], a[i], facing)); };      // toward the viewer, keeping the spot on screen; turned away, along the body's front
+    /* The way out of a surface is the way that surface faces. Hands are carried round with her when she twirls (see onScreen), so the march is
+       turned by the same spin: the paws then ride her belly the whole way round instead of being pushed through her. Otherwise it is straight at the
+       viewer, keeping the hand exactly where the choreography put it on screen, whichever way the body has turned (a huffy turn, writing). */
+    const soft = (key, v, o) => (S.soft[key] = follow(S.soft[key], v, dt, o));      // how far a limb was bent out of the way, gliding from one frame to the next
+    const sp = Math.sin(spin), cp = Math.cos(spin);
+    const marchFrom = (e) => {
+      const w0 = 1 - e[2] / EYE_DIST, X = e[0] / w0, Y = CY + (e[1] - CY) / w0;
+      return (d) => { const Z = e[2] + d * cp, w = 1 - Z / EYE_DIST; return [(X + d * sp) * w, CY + (Y - CY) * w, Z]; };
+    };
     const arms = [['armL', p.armL, 12], ['armR', p.armR, 88]].map(([key, hand, shoulderX]) => {
       const side = Math.sign(p.face * (shoulderX - 50));
       const shoulder = xf(body, [side * 34, -6, 8]);
@@ -352,7 +358,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
       S.hands[key] = end;
       if (gripPts) { const gp = gripPts[key === 'armL' ? 'L' : 'R']; if (gp) end = [0, 1, 2].map((i) => lerp(end[i], gp[i], gripK)); }      // a slung guitar dictates where the paws go
       const guess = end, A = solveArm({ shoulder, end, side, shapes: solids, march: marchFrom(end) });
-      end = A.end;
+      end = A.end; A.elbow = add(A.rest, soft(key + 'e', sub(A.elbow, A.rest), { rate: 60, speed: 900 }));      // arms glide quicker than ears: a late arm shows as a sleeve sunk into a cup
       tubeUp(key, shoulder, A.elbow, end, { front, seed: 230 + shoulderX, w: A.w, fur: (t) => lerp(3.8, 2.4, t) });
       const up = norm(sub(end, A.elbow)); let f = sub([0, 0, 1], mul(up, up[2])); f = norm(vlen(f) < .05 ? [0, -1, 0] : f); const r = cross(up, f);
       const at = add(end, mul(up, 1.5));
@@ -377,7 +383,9 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
         const bounce = j ? -p.beat * 8 + (p.walking ? Math.sin(p.phase * 2 + i) * 4 : 0) : 0;
         return add(add(xf(body, [rest[0] + v[0] * side, rest[1] + v[1] + bounce, rest[2] + v[2]]), mul(inertia, j ? 1 : .4)), [0, 0, 0]);
       };
-      const base = xf(body, rest), [bend, tip] = relaxCurve(base, spring(key + 'c', at(0), dt, 300, 24, 12), spring(key + 't', at(1), dt, 150, 11.5, 22), { shapes: guards, radius: earThick, spread: earSpread, ts: [.3, .5, .7, .85, .95, 1], pad: .5, moveEnd: true, iters: 4, maxShift: 40 });
+      const base = xf(body, rest), c0 = spring(key + 'c', at(0), dt, 300, 24, 12), t0 = spring(key + 't', at(1), dt, 150, 11.5, 22);
+      const [bent, tipped] = relaxCurve(base, c0, t0, { shapes: guards, radius: earThick, spread: earSpread, ts: [.3, .5, .7, .85, .95, 1], pad: .5, moveEnd: true, iters: 4, maxShift: 40 });
+      const bend = add(c0, soft(key + 'b', sub(bent, c0))), tip = add(t0, soft(key + 't', sub(tipped, t0)));
       if (pal.bunny) tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: earWide, th: earThick, fur: (t) => 2.6 + 1.6 * smooth(.6, 1, t) });
       else tubeUp(key, base, bend, tip, { front, seed: 40 + i * 57, w: earWide, th: earThick, fur: (t) => 3.3 + 1.8 * smooth(.6, 1, t) });
       return { m: G.tube[key], z: (bend[2] + tip[2]) / 2 };
