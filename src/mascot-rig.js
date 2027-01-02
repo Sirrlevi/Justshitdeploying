@@ -133,16 +133,22 @@ export function slabShape(G, outline, half, { wall = true } = {}) {
 /* ── the rules ── */
 export const bezier = (p0, p1, p2, t) => { const u = 1 - t; return [0, 1, 2].map((k) => u * u * p0[k] + 2 * u * t * p1[k] + t * t * p2[k]); };
 
-/* Move a paw along `march(s)` (s = how far) until a ball of radius `target` around it is clear of every solid shape.
-   Nothing moves when it already is; the search is a short walk and a few halvings, so it is cheap and never jumps. */
-export function settleHand(shapes, p, march, target, { max = 46, step = 2 } = {}) {
+/* Where a paw rests: walk it along `march(s)` (s = how far; the way its own surface faces, see mascot-fur.js) until a ball of radius `target`
+   around it is clear of every solid shape. Nothing moves when it already is; the search is a short walk and a few halvings, so it is cheap.
+   A paw that would have to be lifted further than REACH[1] has no honest spot on a surface nearby and is left where the choreography put it;
+   the lift is faded out from REACH[0] on, so the paw never jumps between the two. `free` is how much of the lift was kept (1: all of it).
+   Returns { end, free }. */
+export const REACH = [48, 64];
+export function settleHand(shapes, p, march, target, { step = 2 } = {}) {
   const clear = (q) => { let m = 1e9; for (const s of shapes) if (s.d) m = Math.min(m, s.d(q)); return m; };
-  if (clear(p) >= target) return p;
+  if (clear(p) >= target) return { end: p, free: 1 };
+  const max = REACH[1];
   let lo = 0, hi = step;
   while (hi < max && clear(march(hi)) < target) { lo = hi; hi += step; }
-  if (hi >= max && clear(march(max)) < target) return march(max);
+  if (hi >= max && clear(march(max)) < target) return { end: p, free: 0 };
   for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (clear(march(mid)) < target) lo = mid; else hi = mid; }
-  return march(hi);
+  const free = 1 - smooth(REACH[0], REACH[1], hi);
+  return { end: march(hi * free), free };
 }
 
 /* Bend a curve p0 > p1 > p2 (a limb: root, elbow, end) out of the shapes. Every sample along it must keep radius(t) + pad from them.
@@ -176,6 +182,17 @@ export const leafSpread = (width, across = [-1, -.5, 0, .5, 1]) => (t, P, p0, p1
   return across.map((s) => mul(a, w * s));
 };
 
+/* A correction that is worked out afresh every frame can land on a different answer from one frame to the next (a limb bent out on one side of
+   a shape, then on the other). `follow` lets such a correction glide to its new value at a bounded speed, so a flip is seen as the limb being
+   pushed over instead of as a glitch. `prev` is last frame's value (none: take the target), `dt` is in seconds. */
+export function follow(prev, target, dt, { rate = 40, speed = 420 } = {}) {
+  if (!prev) return target;
+  let step = mul(sub(target, prev), 1 - Math.exp(-dt * rate));
+  const len = vlen(step), cap = speed * dt;
+  if (len > cap) step = mul(step, cap / len);
+  return add(prev, step);
+}
+
 /* ── an arm ── */
 export const armWidth = (t, thin, over) => lerp(10.6, 6.6, smooth(0, .8, t)) * thin * (1 - .2 * over);      // the skin's radius along the arm (fur comes on top)
 export const PAW_R = 8.4;      // a paw is a ball about this big (9.3 x 9.6 x 8.2 before the coat); this is what it needs around it to rest on a surface
@@ -183,13 +200,15 @@ export const PAW_R = 8.4;      // a paw is a ball about this big (9.3 x 9.6 x 8.
 /* One arm: the flat choreography says where the hand should appear on screen (`end`); here it becomes a real arm.
    The paw is walked toward the viewer until it rests on what it would sink into (the belly, a cheek, a cup, the guitar), then the
    elbow is bent around those same things so the forearm lies on them instead of passing through. `march(s)` is the paw's position
-   when moved s units toward the viewer (it keeps the spot on screen); `shapes` are the solids in the way. */
+   when moved s units the way its surface faces (toward the viewer, keeping the spot on screen, unless she is twirling); `shapes` are the
+   solids in the way. The result also carries `rest`, the elbow before it was bent, so a caller can let the bend glide (see `follow`). */
 export function solveArm({ shoulder, end: end0, side, shapes, march, pawR = PAW_R }) {
-  const end = shapes.length ? settleHand(shapes, end0, march, pawR) : end0;
+  const { end, free } = shapes.length ? settleHand(shapes, end0, march, pawR) : { end: end0, free: 0 };
   const length = vlen(sub(end, shoulder)), slack = clamp(1 - length / 60, 0, 1), thin = clamp(1.12 - length / 260, .72, 1.05);
   const over = smooth(-6, 26, -side * end[0]) * smooth(-34, -4, end[1]);      // reaching across: dip the arm under the chin, not over the eyes
-  let elbow = add(mul(add(shoulder, end), .5), [side * (5 + 12 * slack) * (1 - over), -10 * slack - 66 * over, 7 + 33 * over]);
+  const rest = add(mul(add(shoulder, end), .5), [side * (5 + 12 * slack) * (1 - over), -10 * slack - 66 * over, 7 + 33 * over]);      // the elbow as the choreography draws it
+  let elbow = rest;
   const w = (t) => armWidth(t, thin, over);
-  if (shapes.length) [elbow] = relaxCurve(shoulder, elbow, end, { shapes, radius: w });
-  return { end, elbow, w, thin, over, lift: vlen(sub(end, end0)) };
+  if (free > 0) { const [bent] = relaxCurve(shoulder, elbow, end, { shapes, radius: w }); elbow = [0, 1, 2].map((k) => lerp(elbow[k], bent[k], free)); }      // free < 1: the paw could not be lifted out, so the arm stays as drawn
+  return { end, elbow, rest, w, thin, over, lift: vlen(sub(end, end0)) };
 }
