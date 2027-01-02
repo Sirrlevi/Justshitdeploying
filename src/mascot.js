@@ -176,7 +176,7 @@ export function initMascot(S, audio, api) {
   }
   const num = (el, a) => +el.getAttribute(a);
   let size = 72, BW = 29, BH = 63, gen = 0, alive = true, playing = false, idleAt = performance.now(), T0 = 0, B = null, ht = 0, noteT = 0, told = new Set(), queue = [], lastIdx = S.rec.index, needleT = 0, tapN = 0, welcomed = false, tourT = performance.now() + 9000, mx = -1, my = -1;
-  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, prop: null, propShown: null, propK: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0, wall: { side: null, pressure: 0, elapsed: 0, warned: false }, edgeEscape: null,
+  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, prop: null, propShown: null, propK: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0, wall: { side: null, pressure: 0, elapsed: 0, warned: false, lastEscape: -1 }, edgeEscape: null,
     L: { a: 102, l: 22, ta: 102, tl: 22 }, Rm: { a: 78, l: 22, ta: 78, tl: 22 } };
   Object.assign(M, { pose: null, ft: null, exact: 0, dph: 0, vel: 0, lean: 0, lookS: 0, sx: 0, sy: 0, sacc: 1, air: 0, moon: false, flip: null, gs: null, gAuto: 0, gside: 0, bdir: 1, idea: 0 });
   const beat = new BeatTracker();
@@ -196,10 +196,11 @@ export function initMascot(S, audio, api) {
      safety envelope around the whole character, separate from the smaller obstacle hitbox. */
   const viewportBounds = () => {
     const w = Math.max(1, innerWidth || document.documentElement.clientWidth), h = Math.max(1, innerHeight || document.documentElement.clientHeight);
-    const grow = 1 + .28 * Math.max(0, M.mon || 0) + .16 * Math.max(0, M.wall?.pressure || 0);
-    const mx = Math.min(size * .62 * grow + 4, Math.max(10, w * .42));
-    const top = Math.min(size * 1.12 * grow + 6, Math.max(10, h * .38));
-    const bottom = Math.min(size * .18 * grow + 4, Math.max(6, h * .18));
+    /* Canvas overflow is 1x the button horizontally, 1.52x above its anchor, and .48x below it.
+       Include the strongest body scale/squash as a safety margin; the wall itself never moves under pressure. */
+    const mx = Math.min(size * 1.72 + 6, w / 2);
+    const top = Math.min(size * 2.02 + 6, h / 2);
+    const bottom = Math.min(size * .66 + 4, h / 2);
     return { minX: mx, maxX: Math.max(mx, w - mx), minY: top, maxY: Math.max(top, h - bottom), width: w, height: h };
   };
   const clampAnchor = (x, y) => { const b = viewportBounds(); return { x: cl(x, b.minX, b.maxX), y: cl(y, b.minY, b.maxY) }; };
@@ -1356,7 +1357,9 @@ export function initMascot(S, audio, api) {
     if (M.mode !== 'held' || !drag) return;
     const inward = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] }[side] || [0, 0];
     const distance = size * R(.78, 1.08), target = clampAnchor(M.x + inward[0] * distance, M.y + inward[1] * distance);
-    const variant = (Math.random() * 4) | 0;
+    let variant = (Math.random() * 4) | 0;
+    if (variant === M.wall.lastEscape) variant = (variant + 1 + ((Math.random() * 2) | 0)) % 4;
+    M.wall.lastEscape = variant;
     M.edgeEscape = { side, variant, t: 0, ms: R(820, 1220), fromX: M.x, fromY: M.y, toX: target.x, toY: target.y };
     M.mode = 'escape'; M.vx = M.vy = M.vr = 0; M.go = M.jp = M.dc = M.grip = null; M.sit = 0;
     M.face = side === 'left' ? 1 : side === 'right' ? -1 : M.face; M.mad = Math.max(M.mad, 1.08); M.sq = .95; M.rot = side === 'left' ? 18 : side === 'right' ? -18 : 0; mood('angry', 3.8);
@@ -2100,6 +2103,7 @@ export function initMascot(S, audio, api) {
   });
   const drop = (e, cancel) => {
     if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; clearTimeout(pt); M.petting = 0; btn.classList.remove('held');
+    M.wall.side = null; M.wall.pressure = 0; M.wall.elapsed = 0; M.wall.warned = false;
     if (!d.moved) {
       if (writingDoodle || ceremony) { M.sq = .4; return; }   // busy signing (or in the middle of the Priya transformation): just a little boing
       const eg = !cancel && !d.pet && !tourOn && !raging && !sulking && !reduce ? bodyTap(e) : ''; if (eg === 'hold') return; if (eg) { queue.push({ k: 'egg', n: eg }); interrupt(); return; }       // antenna bulb x3 / tummy button x2
