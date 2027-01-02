@@ -311,12 +311,12 @@ export function drawBunnyGear(layer, c) {
   const s = sh(c), B = c.B, F = chain(B, Mt(-15, 43, 24), Mx(-.15), Ms(.92));
   if (layer === 'back') { s('clipBar', chain(F, Mt(0, -2, -2)), [.76, .52, .47], GLOSSY); return; }
   s('bowWing', chain(F, Mt(-7, 0, 0), Mz(-.38), Ms(1.06, .9, 1)), [.99, .48, .68], GLOSSY);
-  s('bowWing', chain(F, Mt(7, 0, .3), Mz(.38), Ms(1.06, .9, 1)), [1, .73, .82], SATIN);
+  s('bowWing', chain(F, Mt(7, 0, .3), Mz(.38), Ms(1.06, .9, 1)), PINK, SATIN);
   s('bowKnot', chain(F, Mt(0, 0, 3.1), Ms(1.04)), PINK_D, GLOSSY);
   s('bowKnot', chain(F, Mt(-13.2, 1.2, 2.8), Ms(.2, .18, .28)), PINK_L, SATIN);
   s('bowKnot', chain(F, Mt(13.2, 1.2, 2.8), Ms(.2, .18, .28)), PINK_L, SATIN);
 }
-/* the heart on its thin stem, above the band (the stem itself is a tube that mascot-fur.js bends; this is the heart) */
+/* the heart on its thin stem (the stem itself is a tube that mascot-fur.js bends; this is the heart) */
 export function drawBunnyHeart(c, at, size, up) {
   const s = sh(c); s('heart', chain(Mt(...at), Mz(up || 0), Ms(size)), PINK_D, GLOSSY);
 }
