@@ -163,6 +163,9 @@ export function buildPropMeshes(mk) {
   def('capDome', lathe(arcPts(0, 0, 1, 0, 90, 14).map(([x, y]) => [x * 27, y * 21]), { sides: 30 }));
   def('capBrim', slab(ellipse(20, 14.5, 40).map(([x, y]) => [x, y]), 1.8, { round: .8, rings: 3, bevel: 3 }));
   def('capSeam', sweep(arcPts(0, 0, 1, 4, 88, 12).map(([x, y]) => [x * 27.4, y * 21.4, 0]), .45, { sides: 5 }));
+  def('bowWing', slab(ellipse(10, 6.4, 40), 3.8, { round: 1.8, arch: 1.25, rings: 4, bevel: 3 }));
+  def('bowKnot', slab(ellipse(4.8, 4.4, 32), 4.8, { round: 1.4, arch: 1, rings: 3, bevel: 3 }));
+  def('clipBar', slab(roundRect(27, 3.2, 1.5, 5), 2.2, { round: .9, rings: 2, bevel: 2 }));
   def('heart', slab(HEART, 4.2, { round: 1.5, arch: .9, rings: 3, bevel: 3 }));
   return M;
 }
@@ -302,16 +305,16 @@ const DRAW = {
   },
 };
 
-/* ── the bunny's own gear: pink headphones that she always wears (band behind the coat, cups in front of it, a heart on the right one) ── */
-const PINK = [.99, .62, .73], PINK_L = [1, .84, .88], PINK_PAD = [.99, .78, .83], PINK_D = [.92, .47, .60], GLOSSY = { gloss: .85, tight: 44 }, SATIN = { gloss: .55, tight: 26 };
+/* ── Priya's small glossy bow barrette: a slim clip sits under two soft pink ribbon loops ── */
+const PINK = [.99, .62, .73], PINK_L = [1, .84, .88], PINK_D = [.92, .47, .60], GLOSSY = { gloss: .88, tight: 48 }, SATIN = { gloss: .58, tight: 28 };
 export function drawBunnyGear(layer, c) {
-  const s = sh(c), B = c.B;
-  if (layer === 'back') { s('hpBand', B, PINK, GLOSSY); return; }
-  for (const sd of [-1, 1]) {
-    const F = frame(xf(B, [sd * 45.5, 9, 7]), norm(xd(B, [sd * Math.cos(.5), 0, Math.sin(.5)])));
-    s('hpPad', F, PINK_PAD, SATIN); s('hpCup', F, PINK, GLOSSY); s('hpRing', chain(F, Mt(0, 12.7, 0)), PINK_L, GLOSSY);
-    if (sd > 0) s('heart', chain(F, sd > 0 ? basis([0, 0, -1], [-1, 0, 0], [0, 1, 0], [0, 13.2, 0]) : IDENTITY, Ms(.78)), PINK_L, GLOSSY);
-  }
+  const s = sh(c), B = c.B, F = chain(B, Mt(-15, 43, 24), Mx(-.15), Ms(.92));
+  if (layer === 'back') { s('clipBar', chain(F, Mt(0, -2, -2)), [.76, .52, .47], GLOSSY); return; }
+  s('bowWing', chain(F, Mt(-7, 0, 0), Mz(-.38), Ms(1.06, .9, 1)), [.99, .48, .68], GLOSSY);
+  s('bowWing', chain(F, Mt(7, 0, .3), Mz(.38), Ms(1.06, .9, 1)), [1, .73, .82], SATIN);
+  s('bowKnot', chain(F, Mt(0, 0, 3.1), Ms(1.04)), PINK_D, GLOSSY);
+  s('bowKnot', chain(F, Mt(-13.2, 1.2, 2.8), Ms(.2, .18, .28)), PINK_L, SATIN);
+  s('bowKnot', chain(F, Mt(13.2, 1.2, 2.8), Ms(.2, .18, .28)), PINK_L, SATIN);
 }
 /* the heart on its thin stem, above the band (the stem itself is a tube that mascot-fur.js bends; this is the heart) */
 export function drawBunnyHeart(c, at, size, up) {
