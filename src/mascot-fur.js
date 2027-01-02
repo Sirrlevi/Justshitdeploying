@@ -510,7 +510,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     gl.depthMask(false);
     furSetup();
     /* ── held props: real little meshes (see mascot-props.js), in the same walnut/brass world as the deck ──
-       Drawn in two passes around the coat: back (the headphone band) goes behind the fur, front (the object itself) in front,
+       Drawn in two passes around the coat: the clip bar goes behind the fur, the ribbon sits in front,
        with depth, so a prop overlaps the body and the paws the way a real thing would. Held props sit outside the body
        silhouette, trail a touch behind movement and bounce on the beat, so they read as carried things. */
     const drawNew = (layer) => { if (!pc) return; gl.depthMask(true); try { drawNewProp(pk, layer, pc); } catch (e) { if (!S.propWarn) { S.propWarn = 1; console.warn('static: prop failed', pk, e); } } gl.depthMask(false); };
