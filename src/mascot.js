@@ -94,6 +94,8 @@ Object.assign(LINES, {
   wakeSoft: ['mmh… oh. music. okay, i’m up.', '*yawn* …is that a beat? i’m awake.', 'five more minutes… no wait, THIS song.'],
   lounge: ['this spot is mine now.', 'best seat in the house.', 'cozy. very cozy.', 'i could live here.'],
   watchRec: ['round and round and round…', 'hypnotic. don’t look too long.', 'just watching the groove go by.'],
+  wallWarn: ['hey— that is the edge!', 'wait, there is a wall right there!', 'ow! you are pushing me into the screen edge!'],
+  wallEscape: ['THAT IS IT. I am getting out of here!', 'nope nope nope— let go!', 'i am DONE being a pancake!', 'you cannot pin me to a wall!'],
 });
 const bags = {}, PRI = { on: false };      // PRI.on: Priya mode, whose own lines (mascot-priya.js) win over the usual ones
 const L = (k, t) => { const pk = PRI.on && PRIYA_LINES[k] ? 'p:' + k : k, b = bags[pk] || (bags[pk] = { q: [], last: '' }); if (!b.q.length) { b.q = [...(pk === k ? LINES[k] || PRIYA_LINES[k] : PRIYA_LINES[k])].sort(() => Math.random() - .5); if (b.q.length > 1 && b.q[b.q.length - 1] === b.last) b.q.reverse(); } b.last = b.q.pop(); return t ? b.last.replace('{t}', t) : b.last; };
@@ -174,7 +176,7 @@ export function initMascot(S, audio, api) {
   }
   const num = (el, a) => +el.getAttribute(a);
   let size = 72, BW = 29, BH = 63, gen = 0, alive = true, playing = false, idleAt = performance.now(), T0 = 0, B = null, ht = 0, noteT = 0, told = new Set(), queue = [], lastIdx = S.rec.index, needleT = 0, tapN = 0, welcomed = false, tourT = performance.now() + 9000, mx = -1, my = -1;
-  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, prop: null, propShown: null, propK: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0,
+  const M = { mood: { n: 'calm', t: 0 }, shake: 0, tilt: 0, nod: 0, mad: 0, pet: 0, petting: 0, eff: 0, grip: null, fing: 0, mon: 0, mode: 'walk', vx: 0, vy: 0, vr: 0, rot: 0, sq: 0, peak: 0, dizzy: 0, wide: 0, hx: 0, hy: 0, jp: null, dc: null, dance: 0, prop: null, propShown: null, propK: 0, struggle: 0, sway: 0, run: 0, x: 0, y: 0, face: 1, pop: 0, ph: 0, mic: 0, micT: 0, o: 0, ot: 0, w: .5, wt: .5, lx: 0, ly: 0, nb: 2, bl: 0, sleep: 0, sit: 0, rest: 0, sp: 0, glad: 0, go: null, tgt: null, hold: 0, wall: { side: null, pressure: 0, elapsed: 0, warned: false, lastEscape: -1 }, edgeEscape: null,
     L: { a: 102, l: 22, ta: 102, tl: 22 }, Rm: { a: 78, l: 22, ta: 78, tl: 22 } };
   Object.assign(M, { pose: null, ft: null, exact: 0, dph: 0, vel: 0, lean: 0, lookS: 0, sx: 0, sy: 0, sacc: 1, air: 0, moon: false, flip: null, gs: null, gAuto: 0, gside: 0, bdir: 1, idea: 0 });
   const beat = new BeatTracker();
@@ -190,7 +192,19 @@ export function initMascot(S, audio, api) {
   // while it signs a name, taps and reactions wait their turn. force is only for real emergencies: picked up, stuck, or the page closing
   const interrupt = (force) => { if ((writingDoodle || ceremony) && !force) return; gen++; M.prop = null; pend.forEach((p) => { clearTimeout(p.t); p.rej('x'); }); pend.clear(); pendMove.forEach((h) => h.rej('x')); pendMove.clear(); };
   const measure = () => { size = btn.offsetWidth || 72; BW = size * .4; BH = size * .88; };
-  const inV = (x, y) => x >= BW + 6 && x <= innerWidth - BW - 6 && y >= BH + 6 && y <= innerHeight - 6;
+  /* The 3D canvas extends beyond the button to make room for ears and reaching paws. Keep a size-aware
+     safety envelope around the whole character, separate from the smaller obstacle hitbox. */
+  const viewportBounds = () => {
+    const w = Math.max(1, innerWidth || document.documentElement.clientWidth), h = Math.max(1, innerHeight || document.documentElement.clientHeight);
+    /* Canvas overflow is 1x the button horizontally, 1.52x above its anchor, and .48x below it.
+       Include the strongest body scale/squash as a safety margin; the wall itself never moves under pressure. */
+    const mx = Math.min(size * 1.72 + 6, w / 2);
+    const top = Math.min(size * 2.02 + 6, h / 2);
+    const bottom = Math.min(size * .66 + 4, h / 2);
+    return { minX: mx, maxX: Math.max(mx, w - mx), minY: top, maxY: Math.max(top, h - bottom), width: w, height: h };
+  };
+  const clampAnchor = (x, y) => { const b = viewportBounds(); return { x: cl(x, b.minX, b.maxX), y: cl(y, b.minY, b.maxY) }; };
+  const inV = (x, y) => { const b = viewportBounds(); return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY; };
 
   /* ── what must never be covered: the deck, all text, all controls ── */
   function rects() {
@@ -1255,7 +1269,10 @@ export function initMascot(S, audio, api) {
   }
   function physics(dt) {
     const rs = rects(), py = M.y; M.vy += 1900 * dt; M.x += M.vx * dt; M.y += M.vy * dt; M.rot += M.vr * dt; M.vr *= Math.pow(.25, dt); let land = 0;
-    if (M.x < BW) { M.x = BW; M.vx = Math.abs(M.vx) * .5; } if (M.x > innerWidth - BW) { M.x = innerWidth - BW; M.vx = -Math.abs(M.vx) * .5; }
+    const bounds = viewportBounds();
+    if (M.x < bounds.minX) { M.x = bounds.minX; M.vx = Math.abs(M.vx) * .5; }
+    if (M.x > bounds.maxX) { M.x = bounds.maxX; M.vx = -Math.abs(M.vx) * .5; }
+    if (M.y < bounds.minY) { M.y = bounds.minY; M.vy = Math.abs(M.vy) * .35; M.vx *= .8; }
     for (const k of rs) {
       const l = M.x - BW, r = M.x + BW, t = M.y - BH, b = M.y; if (l >= k.r || r <= k.l || t >= k.b || b <= k.t) continue;
       const w = Math.min(r - k.l, k.r - l), top = b - k.t, bot = k.b - t;
@@ -1264,7 +1281,7 @@ export function initMascot(S, audio, api) {
       else { M.y = k.b + BH; M.vy = Math.abs(M.vy) * .3; }
       if (k.n) lastHit = k.n;
     }
-    if (M.y > innerHeight - 8) { M.y = innerHeight - 8; land = Math.max(land, M.vy); M.vy *= -.3; M.vx *= .75; }
+    if (M.y > bounds.maxY) { M.y = bounds.maxY; land = Math.max(land, M.vy); M.vy *= -.3; M.vx *= .75; }
     if (land) { M.peak = Math.max(M.peak, land); M.sq = Math.min(1, land / 1400); if (Math.abs(M.vy) < 150) { M.mode = 'walk'; M.vx = M.vy = M.vr = 0; queue.push({ k: 'land', v: M.peak, n: lastHit }); M.peak = 0; lastHit = ''; interrupt(); } }
   }
   const mkDisc = (cx, cy, R0, th, r) => ({ cx, cy, R: R0, th, r, t: 0, bal: 1, skill: R(.7, 1.35), grace: R(.9, 2.3), tire: R(7, 13), said: 0 });
@@ -1336,9 +1353,25 @@ export function initMascot(S, audio, api) {
   /* landing squash on the beat (anticipation + follow-through), strongest where the step lands hardest */
   const danceSquash = (d, p) => (d >= 16 ? Math.pow(Math.max(0, -Math.sin(p)), 3) * (d === 21 ? .34 : d === 18 ? .05 : .2) : 0);
   let danceFeetOn = false;
+  function escapeWall(side) {
+    if (M.mode !== 'held' || !drag) return;
+    const inward = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] }[side] || [0, 0];
+    const distance = size * R(.78, 1.08), target = clampAnchor(M.x + inward[0] * distance, M.y + inward[1] * distance);
+    let variant = (Math.random() * 4) | 0;
+    if (variant === M.wall.lastEscape) variant = (variant + 1 + ((Math.random() * 2) | 0)) % 4;
+    M.wall.lastEscape = variant;
+    M.edgeEscape = { side, variant, t: 0, ms: R(820, 1220), fromX: M.x, fromY: M.y, toX: target.x, toY: target.y };
+    M.mode = 'escape'; M.vx = M.vy = M.vr = 0; M.go = M.jp = M.dc = M.grip = null; M.sit = 0;
+    M.face = side === 'left' ? 1 : side === 'right' ? -1 : M.face; M.mad = Math.max(M.mad, 1.08); M.sq = .95; M.rot = side === 'left' ? 18 : side === 'right' ? -18 : 0; mood('angry', 3.8);
+    M.wall.side = null; M.wall.pressure = 0; M.wall.elapsed = 0; M.wall.warned = false;
+    btn.classList.remove('held');
+    const pointerId = drag.id; drag = null;
+    try { if (btn.hasPointerCapture(pointerId)) btn.releasePointerCapture(pointerId); } catch {}
+    blurt(L('wallEscape'), 'shout', 2200);
+  }
   function modeStep(dt, t, k) {
     discFrame(dt); const md = M.mode, now = performance.now(); M.air = 0;
-    M.wide += ((md === 'held' || md === 'fall' || M.struggle || M.mad > 1 ? 1 : 0) - M.wide) * k; M.sq = Math.max(0, M.sq - dt * 3.2); M.dizzy = Math.max(0, M.dizzy - dt); if (md !== 'disc') { M.struggle = 0; M.run = 0; }
+    M.wide += ((md === 'held' || md === 'fall' || md === 'escape' || M.struggle || M.mad > 1 ? 1 : 0) - M.wide) * k; M.sq = Math.max(0, M.sq - dt * 3.2); M.dizzy = Math.max(0, M.dizzy - dt); if (md !== 'disc') { M.struggle = 0; M.run = 0; }
     M.mon += ((raging ? 1 : 0) - M.mon) * Math.min(1, dt * (raging ? 4 : 1.8)); M.pet = M.petting ? Math.min(1, M.pet + dt * .6) : Math.max(0, M.pet - dt * .2);
     if (!raging && M.mon > .12 && !reduce && now > steamAt) { steamAt = now + 130; steam(1); }      // cooling down: puffs of steam
     // a mouse resting over him, or a hand stroking him, calms him (hovering also lets plain anger drain away faster)
@@ -1351,8 +1384,54 @@ export function initMascot(S, audio, api) {
     if (M.petting) { M.glad = 1; if (now > purrAt) { purrAt = now + 3200; blurt(L('purr'), 'say', 1800); } if (now > heartAt) { heartAt = now + 700; hearts(); } }
     if (md === 'walk' || md === 'jump') { const rt = M.sway ? Math.sin(t * 5) * 10 : M.dizzy ? Math.sin(t * 7) * 9 : M.petting ? 7 * M.face : M.eff ? -M.face * 6 * M.eff + Math.sin(t * 18) * 2.5 : raging ? Math.sin(t * 22) * 4 : M.sleep ? 7 * M.face + Math.sin(t * 1.2) * 2 : M.nod ? 5 + Math.sin(t * 2.6) * 6 : M.tilt ? M.tilt : M.dance > 10 ? danceRoll(M.dance, M.dph) : M.dance === 2 ? Math.sin(t * 4.5) * 14 : M.dance === 4 ? Math.sin(t * 13) * 10 : M.dance === 5 ? Math.sin(t * 3) * 9 : M.dance === 6 ? Math.sin(t * 9) * 3 : M.dance === 7 ? (Math.floor(t * 3.2) % 2 ? 6 : -6) : M.dance === 8 ? Math.sin(t * 7) * 6 : M.dance === 9 ? Math.sin(t * 14) * 7 : M.dance === 10 ? Math.sin(t * 5) * 9 : Math.sin(t * .7) * 1.2 + M.lookS * 2.6; M.rot = M.pose != null ? M.pose : M.rot + (rt + M.lean - M.rot) * k * 2; }
     if (M.eff) { M.ot = .2; M.wt = .12; M.glad = Math.max(M.glad, .5 * M.eff); }
-    if (md === 'held') { M.x += (M.hx - M.x) * Math.min(1, dt * 18); M.y += (M.hy + BH * .95 - M.y) * Math.min(1, dt * 18); M.rot = cl((M.hx - M.x) * .9, -28, 28) + Math.sin(t * 9) * 7; M.ot = .9; M.wt = .5; arms([-150 + Math.sin(t * 17) * 40, 26], [-30 - Math.sin(t * 15) * 40, 26]); }
-    else if (md === 'fall') physics(dt); else if (md === 'disc') disc(dt, t);
+    if (md === 'held') {
+      const bounds = viewportBounds(), wantedX = M.hx, wantedY = M.hy + BH * .95, target = clampAnchor(wantedX, wantedY);
+      const pushes = [
+        { side: 'left', over: bounds.minX - wantedX, depth: size * .56 },
+        { side: 'right', over: wantedX - bounds.maxX, depth: size * .56 },
+        { side: 'top', over: bounds.minY - wantedY, depth: size * .2 },
+        { side: 'bottom', over: wantedY - bounds.maxY, depth: size * .72 },
+      ].filter((v) => v.over > 0).sort((a, b) => b.over / b.depth - a.over / a.depth);
+      const push = pushes[0];
+      M.x += (target.x - M.x) * Math.min(1, dt * 22); M.y += (target.y - M.y) * Math.min(1, dt * 22);
+      M.ot = .82; M.wt = .5;
+      if (push) {
+        if (M.wall.side !== push.side) { M.wall.side = push.side; M.wall.elapsed = 0; M.wall.pressure = 0; M.wall.warned = false; }
+        M.wall.elapsed += dt;
+        const raw = cl((push.over - 1) / push.depth, 0, 1), sustained = cl((M.wall.elapsed - .12) / .98, 0, 1);
+        const wantedPressure = Math.max(raw, sustained * .94);
+        M.wall.pressure += (wantedPressure - M.wall.pressure) * Math.min(1, dt * 6);
+        const tremble = Math.sin(t * (19 + M.wall.pressure * 13)) * (2 + M.wall.pressure * 5);
+        if (push.side === 'left' || push.side === 'right') {
+          M.face = push.side === 'left' ? -1 : 1;
+          arms([-5 + tremble, 28 + M.wall.pressure * 13], [5 - tremble, 28 + M.wall.pressure * 13]);
+          M.rot = (push.side === 'left' ? -1 : 1) * (7 + M.wall.pressure * 15) + tremble * .7;
+        } else {
+          arms(push.side === 'top' ? [-90 + tremble, 31 + M.wall.pressure * 10] : [90 + tremble, 29 + M.wall.pressure * 10], push.side === 'top' ? [-90 - tremble, 31 + M.wall.pressure * 10] : [90 - tremble, 29 + M.wall.pressure * 10]);
+          M.rot = tremble * .8;
+        }
+        M.sq = Math.max(M.sq, .18 + M.wall.pressure * .78);
+        if (!M.wall.warned && M.wall.elapsed > .2) { M.wall.warned = true; blurt(L('wallWarn'), 'shout', 1500); }
+        if (M.wall.pressure > .82 && M.wall.elapsed > 1.12) escapeWall(push.side);
+      } else {
+        M.wall.pressure = Math.max(0, M.wall.pressure - dt * 5);
+        if (M.wall.pressure < .03) { M.wall.side = null; M.wall.elapsed = 0; M.wall.warned = false; }
+        M.rot = cl((wantedX - M.x) * .9, -28, 28) + Math.sin(t * 9) * 7;
+        arms([-150 + Math.sin(t * 17) * 40, 26], [-30 - Math.sin(t * 15) * 40, 26]);
+      }
+    } else if (md === 'escape' && M.edgeEscape) {
+      const e = M.edgeEscape; e.t += dt;
+      const u = cl(e.t / e.ms, 0, 1), easeOut = 1 - (1 - u) ** 3, arc = Math.sin(Math.PI * u), sideSign = e.side === 'left' ? 1 : e.side === 'right' ? -1 : 0;
+      const height = size * (e.variant === 2 ? .18 : e.variant === 1 ? .34 : .42);
+      const pos = clampAnchor(e.fromX + (e.toX - e.fromX) * easeOut, e.fromY + (e.toY - e.fromY) * easeOut - arc * height);
+      M.x = pos.x; M.y = pos.y; M.face = sideSign || M.face; M.air = arc * height;
+      const spin = e.variant === 0 ? 16 : e.variant === 1 ? 165 : e.variant === 2 ? -28 : 48;
+      M.rot = spin * Math.sin(Math.PI * u) * (sideSign || (e.side === 'top' ? 1 : -1));
+      M.sq = e.variant === 2 ? .72 * arc : .8 * (1 - u);
+      const reach = e.variant === 2 ? 42 : e.variant === 3 ? 36 : 30;
+      arms(e.variant === 1 ? [-135 + 30 * Math.sin(u * Math.PI), reach] : [-115 + 22 * Math.sin(u * Math.PI * 2), reach], e.variant === 3 ? [-25 - 25 * Math.sin(u * Math.PI), reach] : [-65 - 20 * Math.sin(u * Math.PI * 2), reach]);
+      if (u >= 1) { M.edgeEscape = null; M.mode = 'walk'; M.air = 0; M.sit = 0; M.rot = 0; M.vx = M.vy = 0; M.sq = .28; arms(...REST); }
+    } else if (md === 'fall') physics(dt); else if (md === 'disc') disc(dt, t);
     else if (M.jp) { const j = M.jp; if (j.g !== gen) { M.jp = null; M.mode = 'fall'; M.vx = M.vy = 0; j.rej('x'); } else if (j.pre > 0) { j.pre -= dt; M.sq = Math.max(M.sq, .42); } else { j.t += (dt * 1000) / j.ms; const u = Math.min(1, j.t); M.x = j.x0 + (j.x1 - j.x0) * u; M.y = j.y0 + (j.y1 - j.y0) * u - Math.sin(u * Math.PI) * j.h; M.air = Math.sin(u * Math.PI) * j.h; M.face = j.x1 >= j.x0 ? 1 : -1; if (u >= 1) { M.jp = null; M.mode = 'walk'; M.air = 0; M.sq = Math.max(M.sq, Math.min(.55, .22 + j.h / 320)); dust({ x: M.x, y: M.y - 3 }); j.res(); } } }
     else if (M.grip) {                 // hands stay on the control wherever it goes, and turn with it by exactly the amount (and direction) it really turns
       const G = M.grip, p = G.pt && G.pt(); if (p) { G.x = p.x; G.y = p.y; } if (G.rot) G.spin = ((G.rot() - G.rot0) * Math.PI) / 180;
@@ -1371,6 +1450,7 @@ export function initMascot(S, audio, api) {
       const sg = Math.sin(t * 5.1), em = Math.max(0, Math.sin(t * 2.2 + M.gside * 2)); M.gAuto = 1;
       if (M.gside) arms([-128 + sg * 14 - em * 10, 24 + em * 6], REST[1]); else arms(REST[0], [-52 - sg * 14 + em * 10, 24 + em * 6]);
     } else if (M.gAuto) { M.gAuto = 0; if (free) arms(...REST); }
+    if (M.mode !== 'held' && M.mode !== 'escape') { const bounds = viewportBounds(); M.x = cl(M.x, bounds.minX, bounds.maxX); M.y = cl(M.y, bounds.minY, bounds.maxY); }
     E.bi.style.display = M.dizzy ? '' : 'none'; if (M.dizzy) E.bi.querySelectorAll('circle').forEach((e, i) => { const a = t * 5 + i * 2.09; e.setAttribute('cx', 50 + Math.cos(a) * 24); e.setAttribute('cy', 2 + Math.sin(a) * 7); });
     if (!chip.hidden) { if (chipExp && performance.now() > chipExp) hideChip(); else if (Math.hypot(chipP.x - M.x, chipP.y - M.y) > 8) placeChip(); }
   }
@@ -1981,7 +2061,10 @@ export function initMascot(S, audio, api) {
     if (M.sleep && now > zT) { zT = now + R(1900, 2800); zzz(); }
     const jx = (M.eff ? Math.sin(t * 55) * 1.4 * M.eff : raging ? Math.sin(t * 40) * 2 : 0) + (M.shake > 0 ? Math.sin(t * 50) * 1.3 : 0), mk = Math.round(Math.min(1.5, M.mad) * 20), key = mk * 100 + Math.round(M.mon * 10) * 10 + Math.round(M.pet * 5);
     if (key !== lastF) { lastF = key; const v = mk / 20; btn.style.filter = v > .02 || M.mon > .3 ? `${pet ? '' : `hue-rotate(${-24 * v}deg) saturate(${1 + 1.5 * v}) brightness(${1 + .1 * v})`}${M.mon > .3 ? ' drop-shadow(0 0 12px rgba(255,70,40,.85))' : ''}`.trim() : ''; btn.style.setProperty('--bl', (.35 + .5 * M.pet + .25 * Math.min(1, M.mad)).toFixed(2)); E.mnst.setAttribute('opacity', M.mon.toFixed(2)); }
-    const big = 1 + .28 * M.mon; btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${(1 + sqEff * .18) * big},${(1 - sqEff * .28) * big})`;
+    const big = 1 + .28 * M.mon, wallP = M.wall.pressure, wallX = M.wall.side === 'left' || M.wall.side === 'right', wallY = M.wall.side === 'top' || M.wall.side === 'bottom';
+    const sx = Math.max(.58, (1 + sqEff * .18 - (wallX ? wallP * .4 : wallY ? -wallP * .12 : 0)) * big);
+    const sy = Math.max(.58, (1 - sqEff * .28 - (wallY ? wallP * .42 : wallX ? -wallP * .13 : 0)) * big);
+    btn.style.transform = `translate3d(${M.x - size / 2 + jx}px,${M.y - 0.943 * size}px,0)scale(${sx},${sy})`;
     if (B && Math.hypot(B.px - M.x, B.py - M.y) > 8) place();
     pet?.draw({
       dt, size, x: M.x, y: M.y, face: M.face, spin: M.sp, roll: M.rot + flipA + headBeat, sx: sc * pop, sy: sc * pop * (1 + (walk ? Math.sin(M.ph * 2) * .03 : breath)), bob,
@@ -1999,7 +2082,7 @@ export function initMascot(S, audio, api) {
   /* ── wiring ── */
   const wake = (quiet, soft) => { if (!M.sleep) return; M.sleep = 0; hide(); if (soft) mood('sleepy', 2.4); else { mood('surprised', 1.4); M.sq = .6; } M.nod = 0; if (!quiet) queue.unshift({ k: 'wake', soft: !!soft }); interrupt(); };   // touching it wakes it at once, face included
   const activity = () => { idleAt = performance.now(); wake(); };
-  const grab = () => { const angry = raging || sulking || M.mad > .35; wake(true); interrupt(true); if (angry) { const now = performance.now(); M.mad = Math.min(M.mad, .5); tapLog = []; calmUntil = Math.max(calmUntil, now + 5000); songCoolUntil = Math.max(songCoolUntil, now + SONG_COOL_MS); dropQueued('tantrum'); if (drag) drag.angry = true; } M.go = null; M.jp = null; M.dc = null; M.grip = null; M.mode = 'held'; M.micT = 0; M.peak = 0; M.petting = 0; btn.classList.add('held'); setTimeout(() => { if (M.mode === 'held') { show(L('scared'), 'shout'); tt.textContent = B.text; gg.textContent = ''; speechUntil = performance.now() + 2600; } }, 90); };
+  const grab = () => { const angry = raging || sulking || M.mad > .35; wake(true); interrupt(true); if (angry) { const now = performance.now(); M.mad = Math.min(M.mad, .5); tapLog = []; calmUntil = Math.max(calmUntil, now + 5000); songCoolUntil = Math.max(songCoolUntil, now + SONG_COOL_MS); dropQueued('tantrum'); if (drag) drag.angry = true; } M.wall.side = null; M.wall.pressure = 0; M.wall.elapsed = 0; M.wall.warned = false; M.edgeEscape = null; M.go = null; M.jp = null; M.dc = null; M.grip = null; M.mode = 'held'; M.micT = 0; M.peak = 0; M.petting = 0; btn.classList.add('held'); setTimeout(() => { if (M.mode === 'held') { show(L('scared'), 'shout'); tt.textContent = B.text; gg.textContent = ''; speechUntil = performance.now() + 2600; } }, 90); };
   let pt = 0;
   on(btn, 'pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); ptrType = e.pointerType; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, t0: performance.now(), moved: false, pet: false, hist: [], shake: 0 }; activity(); clearTimeout(pt); pt = setTimeout(() => { if (drag && !drag.moved && !tourOn && !writingDoodle) { drag.pet = true; M.petting = 1; } }, 520); });   // hold still = gentle petting
   on(btn, 'pointermove', (e) => {
@@ -2020,6 +2103,7 @@ export function initMascot(S, audio, api) {
   });
   const drop = (e, cancel) => {
     if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; clearTimeout(pt); M.petting = 0; btn.classList.remove('held');
+    M.wall.side = null; M.wall.pressure = 0; M.wall.elapsed = 0; M.wall.warned = false;
     if (!d.moved) {
       if (writingDoodle || ceremony) { M.sq = .4; return; }   // busy signing (or in the middle of the Priya transformation): just a little boing
       const eg = !cancel && !d.pet && !tourOn && !raging && !sulking && !reduce ? bodyTap(e) : ''; if (eg === 'hold') return; if (eg) { queue.push({ k: 'egg', n: eg }); interrupt(); return; }       // antenna bulb x3 / tummy button x2
@@ -2057,7 +2141,12 @@ export function initMascot(S, audio, api) {
     queue.push({ k: 'torch' }); interrupt();
   });
   on(window, 'keydown', () => { activity(); if (curious) interrupt(); }); on(window, 'scroll', activity, { passive: true });
-  let rt = 0; on(window, 'resize', () => { clearTimeout(rt); rt = setTimeout(() => { measure(); if (M.mode === 'walk' && !op && !raging && !curious && !writingDoodle && (hit(M.x, M.y, rects()) || !inV(M.x, M.y))) { const s = spots(rects()); if (s.length) { const p = pick(s); M.x = p.x; M.y = p.y; interrupt(); } } }, 160); });
+  let rt = 0; const resizeMascot = () => { clearTimeout(rt); rt = setTimeout(() => {
+    measure(); const wasOutside = !inV(M.x, M.y), bounds = viewportBounds();
+    M.x = cl(M.x, bounds.minX, bounds.maxX); M.y = cl(M.y, bounds.minY, bounds.maxY);
+    if (M.mode === 'held') { M.hx = cl(M.hx, bounds.minX, bounds.maxX); M.hy = cl(M.hy, bounds.minY - BH * .95, bounds.maxY - BH * .95); M.wall.side = null; M.wall.pressure = 0; M.wall.elapsed = 0; M.wall.warned = false; }
+    if (M.mode === 'walk' && !op && !raging && !curious && !writingDoodle && (wasOutside || hit(M.x, M.y, rects()))) { const s = spots(rects()); if (s.length) { const p = pick(s); M.x = p.x; M.y = p.y; interrupt(); } }
+  }, 120); }; on(window, 'resize', resizeMascot); if (window.visualViewport) on(window.visualViewport, 'resize', resizeMascot);
   const settle = setInterval(() => { if (!M.go && !M.sleep && M.mode === 'walk' && !tourOn && !curious && !op && !raging && !writingDoodle && !M.grip && hit(M.x, M.y, rects())) { const s = spots(rects()); if (s.length) { queue.unshift({ k: 'move', ...pick(s) }); interrupt(); } } }, 800);
   // back from another app: frames were paused, so the watchdog's clocks start again instead of calling everything stuck (that cut a signing off)
   on(document, 'visibilitychange', () => { if (document.hidden) return; const n = performance.now(); progressAt = lastTick = wSince = n; if (M.go) M.go.t0 = n; if (torchInProgress) torchStartedAt = n; });

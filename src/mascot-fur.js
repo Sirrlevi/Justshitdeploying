@@ -332,8 +332,8 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     } : null;
     const gripPts = pc ? propGrips(pk, pc) : null;
 
-    /* ── what is solid around the body right now: the torso, headphone cups, a slung guitar ── */
-    const F = frameOf(body), solids = [bodyShape(F)], cupK = pal.bunny ? 1 : pk === 'headphones' && pc ? pc.k : 0;
+    /* ── solid geometry: the torso, a genuinely held headphone prop, and a slung guitar ── */
+    const F = frameOf(body), solids = [bodyShape(F)], cupK = pk === 'headphones' && pc ? pc.k : 0;
     if (cupK > .4) for (const sd of [-1, 1]) solids.push(cupShape(F, sd, cupK));
     if (pk === 'guitar' && pc) solids.push(guitarSolid(pc));
 
@@ -367,7 +367,7 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
 
     if (pc) pc.hand = { L: arms[0], R: arms[1] };
 
-    /* ── ears: they hang from springs, then give way to what is in their path (a paw, a forearm, a headphone cup) ── */
+    /* ── ears: they hang from springs, then give way to paws and forearms; Priya has no ear cups to collide with ── */
     for (const k of ['up', 'droop', 'back', 'asym']) S.ears[k] += (((p.petting && k === 'back' ? .55 : p.petting && k === 'up' ? 0 : feel[k]) || 0) - S.ears[k]) * ease(9);
     if (!reduce && !p.sleeping && (S.twitch -= dt) < 0) { S.twitch = R(2.2, 6.5); const s = springs[Math.random() < .5 ? 'earLt' : 'earRt']; if (s) { s.v[1] += R(90, 170); s.v[0] += R(-60, 60); } }
     const earWide = pal.bunny ? (t) => (5 + 8.4 * Math.sin(Math.PI * (.08 + .8 * t)) ** .75) * cap(t, .8) : (t) => (5 + 10.5 * Math.sin(Math.PI * (.09 + .84 * t)) ** .8) * cap(t, .74), earSpread = leafSpread(earWide);
@@ -510,14 +510,14 @@ export function createPet3D(host, { coat = 'toffee', reduce = false } = {}) {
     gl.depthMask(false);
     furSetup();
     /* ── held props: real little meshes (see mascot-props.js), in the same walnut/brass world as the deck ──
-       Drawn in two passes around the coat: back (the headphone band) goes behind the fur, front (the object itself) in front,
+       Drawn in two passes around the coat: the clip bar goes behind the fur, the ribbon sits in front,
        with depth, so a prop overlaps the body and the paws the way a real thing would. Held props sit outside the body
        silhouette, trail a touch behind movement and bounce on the beat, so they read as carried things. */
     const drawNew = (layer) => { if (!pc) return; gl.depthMask(true); try { drawNewProp(pk, layer, pc); } catch (e) { if (!S.propWarn) { S.propWarn = 1; console.warn('static: prop failed', pk, e); } } gl.depthMask(false); };
-    const gear = (layer) => { if (!pal.bunny) return; gl.depthMask(true); try { drawBunnyGear(layer, { M: G.props, solid, B: body, k: 1 }); } catch (e) { if (!S.gearWarn) { S.gearWarn = 1; console.warn('static: gear failed', e); } } gl.depthMask(false); };
-    drawNew('back'); gear('back'); furSetup();
+    const hairClip = (layer) => { if (!pal.bunny) return; gl.depthMask(true); try { drawBunnyGear(layer, { M: G.props, solid, B: body, k: 1 }); } catch (e) { if (!S.gearWarn) { S.gearWarn = 1; console.warn('static: hair clip failed', e); } } gl.depthMask(false); };
+    drawNew('back'); hairClip('back'); furSetup();
     for (const f of furList.slice().sort((a, b) => a.z - b.z)) fur(f.m, f.part, f.model, f.part === 6 ? 8 : layers, f.palm || 0);
-    drawNew('front'); gear('front');
+    drawNew('front'); hairClip('front');
     {
       const pr = G.prog.strand; gl.useProgram(pr.p); gl.uniform4fv(pr.u('uCam'), cam); setModel(pr, body); palette(pr); gl.uniform1i(pr.u('uNoise'), 0);
       gl.uniform1f(pr.u('uPuff'), uPuff); gl.uniform1f(pr.u('uTime'), S.t); gl.uniform1f(pr.u('uBreeze'), uBreeze); gl.uniform1f(pr.u('uTint'), uTint);

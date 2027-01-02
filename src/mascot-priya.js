@@ -34,6 +34,8 @@ export const PRIYA_LINES = {
   end: ['aww, it ended. play another?', 'noooo, one more song please?', 'and... silence. that was so pretty.'],
   angry: ['hmph! that was my spot!', 'excuse me?! rude.', 'ugh. i am not happy.', 'tum bahut bure ho!'],
   scared: ['aaah! put me down put me down!', 'eeek! i can’t fly!', 'mummyyyy!', 'careful, my ears!'],
+  wallWarn: ['hey! screen ki edge hai, dheere!', 'wait wait— my little paws are stuck!', 'you are squishing me against the wall!'],
+  wallEscape: ['THAT IS ENOUGH! i am breaking free!', 'no more bunny-pancake mode. BYE!', 'you thought you could trap me? nope!', 'angry bunny coming through!!'],
   land: ['oof. my hair!', 'ouch. i meant to do that.', 'ow, my dignity.', 'that was graceful. right? right?'],
   dizzy: ['the room is spinning, send help.', 'i see little hearts. or stars.', 'wobble wobble...'],
   touch: ['what is that over there?', 'ooh, shiny.', 'i saw that.'],
